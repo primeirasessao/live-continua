@@ -25,19 +25,21 @@ for PORTA in 443 80; do
 done
 netfilter-persistent save || iptables-save > /etc/iptables/rules.v4 || true
 
-# 3. Endereco com HTTPS automatico: IP-com-tracos.sslip.io
+# 3. Enderecos com HTTPS automatico: o subdominio proprio e, de reserva, IP-com-tracos.sslip.io
+DOMINIO="live.taberion.com.br"
 IP=$(curl -fsS https://api.ipify.org || curl -fsS https://ifconfig.me)
-DOMINIO="$(echo "$IP" | tr . -).sslip.io"
+DOMINIO_IP="$(echo "$IP" | tr . -).sslip.io"
 
 mkdir -p /opt/live-continua && cd /opt/live-continua
 cat > .env <<EOF
 DOMINIO=$DOMINIO
+DOMINIO_IP=$DOMINIO_IP
 PANEL_PASSWORD=$SENHA_PAINEL
 EOF
 chmod 600 .env
 
 cat > Caddyfile <<'EOF'
-{$DOMINIO} {
+{$DOMINIO}, {$DOMINIO_IP} {
 	request_body {
 		max_size 8GB
 	}
@@ -63,6 +65,7 @@ services:
       - "443:443"
     environment:
       DOMINIO: ${DOMINIO}
+      DOMINIO_IP: ${DOMINIO_IP}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_dados:/data
@@ -81,4 +84,4 @@ cat > /etc/cron.d/live-continua <<'EOF'
 EOF
 chmod 644 /etc/cron.d/live-continua
 
-echo "Painel: https://$DOMINIO  (usuario admin)" | tee /opt/live-continua/ENDERECO.txt
+echo "Painel: https://$DOMINIO  (reserva: https://$DOMINIO_IP)  usuario admin" | tee /opt/live-continua/ENDERECO.txt

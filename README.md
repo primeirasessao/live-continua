@@ -14,7 +14,8 @@ Se a live estiver no ar durante uma atualização, ela cai por uns 30 segundos e
 A pasta `oracle/` tem o `cloud-init.sh`. Ele é colado na criação da máquina e instala sozinho o Docker, o painel com HTTPS (`https://IP-com-tracos.sslip.io`) e uma checagem que roda a cada 5 minutos. Quando há versão nova no GitHub, o servidor baixa e reinicia o app. Os vídeos e as configurações continuam guardados.
 - Máquina: Ubuntu, VM.Standard.A1.Flex (ARM), 2 OCPUs, 12 GB.
 - Na rede da instância (Security List), libere a entrada TCP nas portas **80** e **443**.
-- O pacote `live-continua` em GitHub → Packages precisa estar **Public**.
+- O pacote `live-continua` em GitHub → Packages está **Public** (necessário para a Oracle baixar).
+- Endereço: **https://live.taberion.com.br** (DNS na Cloudflare, registro A "somente DNS", cinza). Reserva: `https://IP-com-tracos.sslip.io`.
 - Registro da instalação no servidor: `/var/log/live-continua-instalacao.log`.
 
 ### Ligar num VPS da Hostinger (alternativa)
