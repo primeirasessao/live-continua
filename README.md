@@ -10,7 +10,14 @@ Cada **push no branch `main`** dispara o GitHub Actions (`.github/workflows/publ
 Os vídeos, a playlist, a logo e a chave ficam num volume do servidor (`dados`). Uma atualização nunca apaga esses dados.
 Se a live estiver no ar durante uma atualização, ela cai por uns 30 segundos e **volta sozinha**.
 
-### Ligar no VPS (uma vez só)
+### Oracle Cloud gratuita (o servidor em uso)
+A pasta `oracle/` tem o `cloud-init.sh`. Ele é colado na criação da máquina e instala sozinho o Docker, o painel com HTTPS (`https://IP-com-tracos.sslip.io`) e uma checagem que roda a cada 5 minutos. Quando há versão nova no GitHub, o servidor baixa e reinicia o app. Os vídeos e as configurações continuam guardados.
+- Máquina: Ubuntu, VM.Standard.A1.Flex (ARM), 2 OCPUs, 12 GB.
+- Na rede da instância (Security List), libere a entrada TCP nas portas **80** e **443**.
+- O pacote `live-continua` em GitHub → Packages precisa estar **Public**.
+- Registro da instalação no servidor: `/var/log/live-continua-instalacao.log`.
+
+### Ligar num VPS da Hostinger (alternativa)
 1. Contrate o VPS (KVM 2 recomendado) com o template **Ubuntu + Docker**, que já vem com o Docker Manager.
 2. No GitHub, abra o repositório → **Settings → Secrets and variables → Actions**:
    - **Secret** `HOSTINGER_API_KEY`: a chave de API da Hostinger (hPanel → Perfil → API).
