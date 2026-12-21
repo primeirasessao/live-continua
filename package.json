@@ -1,0 +1,16 @@
+{
+  "name": "live-continua",
+  "version": "1.0.0",
+  "description": "Live contínua para o YouTube — Liturgia da Palavra",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^4.22.3",
+    "multer": "^1.4.4"
+  }
+}

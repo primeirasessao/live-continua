@@ -1,0 +1,352 @@
+// Live Contínua — Liturgia da Palavra
+// Envia os vídeos da playlist em loop para o YouTube Live via ffmpeg.
+const express = require('express');
+const multer = require('multer');
+const { spawn, execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const PORT = process.env.PORT || 8080;
+const PASS = process.env.PANEL_PASSWORD || '';
+const USER = process.env.PANEL_USER || 'admin';
+const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
+const FONT = process.env.FONT_FILE || '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf';
+
+const DIR = {
+  originais: path.join(DATA, 'originais'),
+  prontos: path.join(DATA, 'prontos'),
+  assets: path.join(DATA, 'assets'),
+};
+Object.values(DIR).forEach(d => fs.mkdirSync(d, { recursive: true }));
+
+const F = {
+  config: path.join(DATA, 'config.json'),
+  biblioteca: path.join(DATA, 'biblioteca.json'),
+  sessao: path.join(DATA, 'sessao.json'),
+  lista: path.join(DATA, 'playlist.ffconcat'),
+  letreiro: path.join(DIR.assets, 'letreiro.txt'),
+  logo: path.join(DIR.assets, 'logo.png'),
+  teste: path.join(DATA, 'teste_saida.flv'),
+};
+
+// ---------- persistência ----------
+const ler = (f, padrao) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return padrao; } };
+const gravar = (f, obj) => { fs.writeFileSync(f + '.tmp', JSON.stringify(obj, null, 2)); fs.renameSync(f + '.tmp', f); };
+
+const PADRAO = {
+  rtmpUrl: 'rtmp://a.rtmp.youtube.com/live2',
+  streamKey: '',
+  playlist: [],          // ids em ordem
+  horas: 0,              // 0 = sem parar
+  qualidade: '720p',     // 720p | 1080p
+  modo: 'completo',      // completo (logo + letreiro) | economico (sem reprocessar)
+  embaralhar: false,
+  vinheta: '',           // id de um vídeo da biblioteca tocado entre os demais
+  letreiro: '',
+  usarLogo: true,
+  modoTeste: false,      // grava em arquivo em vez de enviar ao YouTube
+};
+let config = { ...PADRAO, ...ler(F.config, {}) };
+let biblioteca = ler(F.biblioteca, []);
+const salvarConfig = () => gravar(F.config, config);
+const salvarBiblioteca = () => gravar(F.biblioteca, biblioteca);
+fs.writeFileSync(F.letreiro, config.letreiro || ' ');
+
+// ---------- utilidades ----------
+function ffprobe(arquivo) {
+  return new Promise(res => {
+    execFile('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type',
+      '-of', 'json', arquivo], (err, out) => {
+      if (err) return res(null);
+      try {
+        const j = JSON.parse(out);
+        res({
+          duracao: parseFloat(j.format.duration) || 0,
+          temAudio: (j.streams || []).some(s => s.codec_type === 'audio'),
+          temVideo: (j.streams || []).some(s => s.codec_type === 'video'),
+        });
+      } catch { res(null); }
+    });
+  });
+}
+
+// ---------- preparação (padroniza todos os vídeos em 1080p30 H.264/AAC) ----------
+const fila = [];
+let processando = false;
+async function processarFila() {
+  if (processando) return;
+  processando = true;
+  while (fila.length) {
+    const proximo = fila.shift();
+    const item = biblioteca.find(v => v.id === proximo);
+    if (!item) continue;
+    item.status = 'preparando'; salvarBiblioteca();
+    const origem = path.join(DIR.originais, item.original);
+    const destino = path.join(DIR.prontos, item.id + '.mp4');
+    const info = await ffprobe(origem);
+    if (!info || !info.temVideo) { item.status = 'erro'; item.erro = 'Arquivo sem vídeo ou inválido'; salvarBiblioteca(); continue; }
+    const args = ['-y', '-hide_banner', '-loglevel', 'error', '-i', origem];
+    if (!info.temAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
+    args.push(
+      '-map', '0:v:0', '-map', info.temAudio ? '0:a:0' : '1:a:0',
+      '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,fps=30,format=yuv420p,setsar=1',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high',
+      '-g', '60', '-keyint_min', '60', '-sc_threshold', '0',
+      '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
+      '-shortest', '-movflags', '+faststart', destino);
+    const ok = await new Promise(r => {
+      const p = spawn('ffmpeg', args);
+      let err = '';
+      p.stderr.on('data', d => { err = (err + d).slice(-2000); });
+      p.on('close', c => { if (c !== 0) item.erro = err.trim().split('\n').pop(); r(c === 0); });
+    });
+    if (ok) {
+      const pronto = await ffprobe(destino);
+      item.duracao = pronto ? pronto.duracao : info.duracao;
+      item.status = 'pronto'; delete item.erro;
+      fs.rmSync(origem, { force: true });
+    } else item.status = 'erro';
+    salvarBiblioteca();
+  }
+  processando = false;
+}
+// retoma o que ficou pela metade
+biblioteca.filter(v => v.status !== 'pronto' && v.status !== 'erro').forEach(v => fila.push(v.id));
+processarFila();
+
+// ---------- transmissão ----------
+const live = {
+  proc: null, ativa: false, parando: false,
+  inicio: null, fim: null, reinicios: 0,
+  segundos: 0, segmentos: [], log: [],
+};
+const registrar = msg => {
+  const linha = new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }) + ' — ' + msg;
+  live.log.push(linha); if (live.log.length > 200) live.log.shift();
+  console.log(linha);
+};
+
+function montarLista() {
+  let ids = config.playlist.filter(id => biblioteca.some(v => v.id === id && v.status === 'pronto'));
+  if (config.embaralhar) ids = ids.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+  const vinheta = biblioteca.find(v => v.id === config.vinheta && v.status === 'pronto');
+  const ordem = [];
+  ids.forEach(id => { ordem.push(id); if (vinheta && id !== vinheta.id) ordem.push(vinheta.id); });
+  if (!ordem.length) return null;
+  let t = 0;
+  live.segmentos = ordem.map(id => {
+    const v = biblioteca.find(x => x.id === id);
+    const s = { nome: v.nome, inicio: t, duracao: v.duracao }; t += v.duracao; return s;
+  });
+  const txt = 'ffconcat version 1.0\n' + ordem.map(id => `file '${path.join(DIR.prontos, id + '.mp4')}'`).join('\n') + '\n';
+  fs.writeFileSync(F.lista, txt);
+  return ordem.length;
+}
+
+function argumentosFfmpeg(segundosRestantes) {
+  const a = ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1',
+    '-re', '-stream_loop', '-1', '-f', 'concat', '-safe', '0', '-i', F.lista];
+  const destino = config.modoTeste ? F.teste : `${config.rtmpUrl.replace(/\/+$/, '')}/${config.streamKey}`;
+  if (config.modo === 'economico') {
+    a.push('-map', '0:v', '-map', '0:a', '-c', 'copy');
+  } else {
+    const [W, H, kbps] = config.qualidade === '1080p' ? [1920, 1080, 5000] : [1280, 720, 3000];
+    const temLogo = config.usarLogo && fs.existsSync(F.logo);
+    if (temLogo) a.push('-i', F.logo);
+    const fs_ = Math.round(H * 0.045);
+    let g = `[0:v]scale=${W}:${H},fps=30[v0]`;
+    let ult = 'v0';
+    if (temLogo) {
+      g += `;[1:v]scale=-1:${Math.round(H * 0.11)},format=rgba,colorchannelmixer=aa=0.9[lg];[${ult}][lg]overlay=W-w-${Math.round(W * 0.025)}:${Math.round(H * 0.04)}[v1]`;
+      ult = 'v1';
+    }
+    if ((config.letreiro || '').trim()) {
+      g += `;[${ult}]drawtext=fontfile=${FONT}:textfile=${F.letreiro}:reload=1:fontsize=${fs_}:fontcolor=white` +
+        `:box=1:boxcolor=black@0.55:boxborderw=${Math.round(fs_ * 0.45)}` +
+        `:x=w-mod(t*${Math.round(W / 12)}\\,w+tw):y=h-th-${Math.round(H * 0.06)}[v2]`;
+      ult = 'v2';
+    }
+    a.push('-filter_complex', g, '-map', `[${ult}]`, '-map', '0:a',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p',
+      '-b:v', kbps + 'k', '-maxrate', kbps + 'k', '-bufsize', kbps * 2 + 'k',
+      '-g', '60', '-keyint_min', '60', '-sc_threshold', '0',
+      '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2');
+  }
+  if (segundosRestantes) a.push('-t', String(Math.max(1, Math.round(segundosRestantes))));
+  a.push('-f', 'flv');
+  if (config.modoTeste) a.push('-y');
+  a.push(destino);
+  return a;
+}
+
+function lancar() {
+  const restante = live.fim ? (live.fim - Date.now()) / 1000 : 0;
+  if (live.fim && restante <= 1) return encerrar('Tempo programado concluído');
+  const p = spawn('ffmpeg', argumentosFfmpeg(restante));
+  live.proc = p;
+  live.base = live.segundos;
+  let buf = '', erro = '';
+  p.stdout.on('data', d => {
+    buf += d;
+    const m = buf.match(/out_time_us=(\d+)/g);
+    if (m) live.segundos = live.base + parseInt(m[m.length - 1].split('=')[1], 10) / 1e6;
+    buf = buf.slice(-500);
+  });
+  p.stderr.on('data', d => { erro = (erro + d).slice(-1500); });
+  p.on('close', code => {
+    live.proc = null;
+    if (live.parando) return;
+    if (live.fim && Date.now() >= live.fim - 2000) return encerrar('Tempo programado concluído');
+    live.reinicios++;
+    registrar(`Envio caiu (código ${code}). ${erro.trim().split('\n').pop() || ''} Reconectando em 5 s…`);
+    setTimeout(() => { if (live.ativa && !live.parando) lancar(); }, 5000);
+  });
+}
+
+function iniciar() {
+  if (live.ativa) return { erro: 'A transmissão já está no ar.' };
+  if (!config.modoTeste && !config.streamKey) return { erro: 'Informe a chave de transmissão do YouTube.' };
+  const n = montarLista();
+  if (!n) return { erro: 'Adicione pelo menos um vídeo pronto à playlist.' };
+  Object.assign(live, {
+    ativa: true, parando: false, inicio: Date.now(),
+    fim: config.horas > 0 ? Date.now() + config.horas * 3600e3 : null,
+    reinicios: 0, segundos: 0,
+  });
+  gravar(F.sessao, { ativa: true, inicio: live.inicio, fim: live.fim });
+  registrar(`Transmissão iniciada${config.modoTeste ? ' (MODO TESTE)' : ''} — ${n} itens, ` +
+    (live.fim ? `${config.horas} h` : 'sem horário para terminar'));
+  lancar();
+  return { ok: true };
+}
+
+function encerrar(motivo) {
+  live.parando = true;
+  live.ativa = false;
+  if (live.proc) live.proc.kill('SIGINT');
+  gravar(F.sessao, { ativa: false });
+  registrar('Transmissão encerrada — ' + motivo);
+  return { ok: true };
+}
+
+// se o servidor reiniciar no meio de uma live, ela volta sozinha
+const sessao = ler(F.sessao, {});
+if (sessao.ativa && (!sessao.fim || sessao.fim > Date.now())) {
+  setTimeout(() => {
+    if (montarLista()) {
+      Object.assign(live, { ativa: true, parando: false, inicio: sessao.inicio, fim: sessao.fim, reinicios: 0, segundos: 0 });
+      registrar('Servidor reiniciado — retomando a transmissão');
+      lancar();
+    }
+  }, 3000);
+}
+
+function tocandoAgora() {
+  if (!live.ativa || !live.segmentos.length) return null;
+  const total = live.segmentos.reduce((s, x) => s + x.duracao, 0);
+  const t = total ? live.segundos % total : 0;
+  const s = live.segmentos.find(x => t >= x.inicio && t < x.inicio + x.duracao) || live.segmentos[0];
+  return { nome: s.nome, faltam: Math.max(0, s.inicio + s.duracao - t), volta: total ? Math.floor(live.segundos / total) + 1 : 1 };
+}
+
+// ---------- servidor web ----------
+const app = express();
+app.use((req, res, next) => {
+  if (!PASS) return next();
+  const [u, p] = Buffer.from((req.headers.authorization || '').split(' ')[1] || '', 'base64').toString().split(':');
+  const igual = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
+  if (u && p && igual(u, USER) && igual(p, PASS)) return next();
+  res.set('WWW-Authenticate', 'Basic realm="Live Continua"').status(401).send('Acesso restrito');
+});
+app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
+
+const configPublica = () => {
+  const { streamKey, ...resto } = config;
+  return { ...resto, chaveDefinida: !!streamKey, chaveFinal: streamKey ? streamKey.slice(-4) : '', temLogo: fs.existsSync(F.logo) };
+};
+
+app.get('/api/estado', (req, res) => res.json({
+  config: configPublica(),
+  biblioteca,
+  live: {
+    ativa: live.ativa, inicio: live.inicio, fim: live.fim, reinicios: live.reinicios,
+    noAr: live.inicio && live.ativa ? (Date.now() - live.inicio) / 1000 : 0,
+    agora: tocandoAgora(), log: live.log.slice(-40), enviando: !!live.proc,
+  },
+}));
+
+app.post('/api/config', (req, res) => {
+  const b = req.body || {};
+  for (const k of ['rtmpUrl', 'qualidade', 'modo', 'vinheta', 'letreiro']) if (typeof b[k] === 'string') config[k] = b[k].trim();
+  for (const k of ['embaralhar', 'usarLogo', 'modoTeste']) if (typeof b[k] === 'boolean') config[k] = b[k];
+  if (b.horas !== undefined) config.horas = Math.max(0, Number(b.horas) || 0);
+  if (Array.isArray(b.playlist)) config.playlist = b.playlist.filter(id => biblioteca.some(v => v.id === id));
+  if (typeof b.streamKey === 'string' && b.streamKey.trim()) config.streamKey = b.streamKey.trim();
+  if (b.apagarChave === true) config.streamKey = '';
+  if (!['720p', '1080p'].includes(config.qualidade)) config.qualidade = '720p';
+  if (!['completo', 'economico'].includes(config.modo)) config.modo = 'completo';
+  salvarConfig();
+  fs.writeFileSync(F.letreiro, config.letreiro || ' '); // o letreiro muda no ar, sem reiniciar
+  res.json({ ok: true, config: configPublica(), aviso: live.ativa ? 'Playlist, qualidade e logo valem a partir da próxima vez que iniciar. O letreiro já mudou no ar.' : '' });
+});
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: DIR.originais,
+    filename: (req, f, cb) => cb(null, crypto.randomUUID() + path.extname(f.originalname || '').toLowerCase()),
+  }),
+  limits: { fileSize: 8 * 1024 ** 3 },
+});
+app.post('/api/videos', upload.array('videos', 50), (req, res) => {
+  for (const f of req.files || []) {
+    const nome = Buffer.from(f.originalname, 'latin1').toString('utf8').replace(/\.[^.]+$/, '');
+    const id = path.parse(f.filename).name;
+    biblioteca.push({ id, nome, original: f.filename, status: 'na fila', duracao: 0, enviadoEm: Date.now() });
+    if (!config.playlist.includes(id)) config.playlist.push(id);
+    fila.push(id);
+  }
+  salvarBiblioteca(); salvarConfig(); processarFila();
+  res.json({ ok: true });
+});
+app.patch('/api/videos/:id', (req, res) => {
+  const v = biblioteca.find(x => x.id === req.params.id);
+  if (!v) return res.status(404).json({ erro: 'Vídeo não encontrado' });
+  if (typeof req.body.nome === 'string' && req.body.nome.trim()) v.nome = req.body.nome.trim().slice(0, 120);
+  salvarBiblioteca(); res.json({ ok: true });
+});
+app.delete('/api/videos/:id', (req, res) => {
+  const v = biblioteca.find(x => x.id === req.params.id);
+  if (!v) return res.status(404).json({ erro: 'Vídeo não encontrado' });
+  biblioteca = biblioteca.filter(x => x.id !== v.id);
+  config.playlist = config.playlist.filter(id => id !== v.id);
+  if (config.vinheta === v.id) config.vinheta = '';
+  fs.rmSync(path.join(DIR.prontos, v.id + '.mp4'), { force: true });
+  if (v.original) fs.rmSync(path.join(DIR.originais, v.original), { force: true });
+  salvarBiblioteca(); salvarConfig(); res.json({ ok: true });
+});
+
+const uploadLogo = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 ** 2 } });
+app.post('/api/logo', uploadLogo.single('logo'), (req, res) => {
+  if (!req.file) return res.status(400).json({ erro: 'Envie uma imagem' });
+  const tmp = F.logo + '.up';
+  fs.writeFileSync(tmp, req.file.buffer);
+  execFile('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-frames:v', '1', F.logo], err => {
+    fs.rmSync(tmp, { force: true });
+    if (err) return res.status(400).json({ erro: 'Imagem inválida' });
+    res.json({ ok: true });
+  });
+});
+app.get('/api/logo', (req, res) => fs.existsSync(F.logo) ? res.sendFile(F.logo) : res.status(404).end());
+app.delete('/api/logo', (req, res) => { fs.rmSync(F.logo, { force: true }); res.json({ ok: true }); });
+
+app.post('/api/iniciar', (req, res) => { const r = iniciar(); res.status(r.erro ? 400 : 200).json(r); });
+app.post('/api/parar', (req, res) => res.json(live.ativa ? encerrar('parada pelo painel') : { ok: true }));
+
+app.listen(PORT, () => {
+  console.log(`Painel da Live Contínua em http://localhost:${PORT}`);
+  if (!PASS) console.log('ATENÇÃO: PANEL_PASSWORD não definido — painel sem senha.');
+});
+
+process.on('SIGTERM', () => { if (live.proc) live.proc.kill('SIGINT'); process.exit(0); });

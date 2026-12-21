@@ -1,0 +1,51 @@
+# Live Contínua — Liturgia da Palavra
+
+Transmite os vídeos do canal para o YouTube Live, em sequência e em loop, pelo tempo que você escolher (1 h até 7 dias, ou sem parar).
+
+## Publicação automática (igual ao site do Braza)
+Cada **push no branch `main`** dispara o GitHub Actions (`.github/workflows/publicar.yml`), que:
+1. monta a imagem Docker do app e guarda no GitHub (`ghcr.io/primeirasessao/live-continua`);
+2. manda o VPS da Hostinger atualizar o projeto `live-continua` pelo Docker Manager.
+
+Os vídeos, a playlist, a logo e a chave ficam num volume do servidor (`dados`). Uma atualização nunca apaga esses dados.
+Se a live estiver no ar durante uma atualização, ela cai por uns 30 segundos e **volta sozinha**.
+
+### Ligar no VPS (uma vez só)
+1. Contrate o VPS (KVM 2 recomendado) com o template **Ubuntu + Docker**, que já vem com o Docker Manager.
+2. No GitHub, abra o repositório → **Settings → Secrets and variables → Actions**:
+   - **Secret** `HOSTINGER_API_KEY`: a chave de API da Hostinger (hPanel → Perfil → API).
+   - **Secret** `PANEL_PASSWORD`: a senha do painel da live.
+   - **Variable** `HOSTINGER_VM_ID`: o número do VPS.
+3. Depois da primeira montagem, abra o pacote em **github.com/primeirasessao → Packages → live-continua → Package settings** e mude para **Public**, para o VPS conseguir baixar a imagem. O pacote só contém o código do app, sem senha nem chave.
+4. Em **Actions**, rode "Publicar na Hostinger" manualmente uma vez.
+
+Enquanto a variável `HOSTINGER_VM_ID` não existir, o push só monta a imagem e não tenta atualizar o VPS.
+
+## O que o app faz
+- **Painel web com senha**: você envia os MP4, monta a ordem da playlist e clica em "Entrar ao vivo".
+- **Padroniza cada vídeo** (1080p, 30 fps, áudio AAC) assim que você envia. Os Reels verticais ficam centralizados, e vídeos sem áudio ganham uma faixa de silêncio.
+- **Modo completo**: logo no canto e letreiro passando embaixo. O letreiro pode ser trocado com a live no ar.
+- **Modo econômico**: envia sem reprocessar e quase não usa CPU, mas fica sem logo e sem letreiro.
+- **Vinheta** opcional entre um vídeo e outro, e opção de embaralhar a ordem.
+- **Reconexão automática** em 5 segundos se o envio cair. Se o servidor reiniciar, a live é retomada sozinha.
+- **Modo teste**: grava em arquivo em vez de enviar ao YouTube. Use por poucos minutos.
+
+## No YouTube
+1. YouTube Studio → **Criar → Transmitir ao vivo → Streaming** (na primeira vez, a liberação pode levar até 24 h).
+2. Copie a **chave de transmissão** e cole no painel. Ela fica só no servidor.
+3. Nas configurações da transmissão, ative **Iniciar automaticamente** e **Encerrar automaticamente**.
+4. No painel, clique em **Entrar ao vivo**.
+
+## Recursos recomendados
+| Modo | VPS sugerido |
+|---|---|
+| Econômico | KVM 1 (1 vCPU) |
+| Completo 720p | KVM 2 (2 vCPU) |
+| Completo 1080p | KVM 4 (4 vCPU) |
+
+## Rodar sem o GitHub
+```bash
+cp .env.example .env    # troque a senha
+docker compose -f docker-compose.local.yml up -d --build
+```
+O painel abre em `http://IP-DO-SERVIDOR:8080`.

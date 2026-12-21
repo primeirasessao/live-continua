@@ -1,0 +1,13 @@
+# Para rodar num computador ou VPS sem o GitHub: docker compose -f docker-compose.local.yml up -d --build
+services:
+  live:
+    build: .
+    container_name: live-continua
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PANEL_USER: ${PANEL_USER:-admin}
+      PANEL_PASSWORD: ${PANEL_PASSWORD:?Defina PANEL_PASSWORD no arquivo .env}
+    volumes:
+      - ./data:/data

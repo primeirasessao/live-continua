@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Contínua — Liturgia da Palavra</title>
+<style>
+  :root{--bg:#100d0a;--card:#1b1611;--linha:#33291f;--txt:#f1e9dd;--sub:#a8998a;--ouro:#d7a94b;--vermelho:#e0443a;--verde:#4fb477}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{padding:22px 28px;border-bottom:1px solid var(--linha);display:flex;align-items:center;gap:14px}
+  header h1{font-size:19px;margin:0;font-weight:650;letter-spacing:.2px}
+  header span{color:var(--sub);font-size:13px}
+  .cruz{width:34px;height:34px;border-radius:8px;background:var(--ouro);color:#1b1611;display:grid;place-items:center;font-weight:800;font-size:20px}
+  main{max-width:1180px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1.15fr .85fr;gap:20px}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  section{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:20px}
+  h2{font-size:14px;text-transform:uppercase;letter-spacing:1.2px;color:var(--ouro);margin:0 0 14px;font-weight:650}
+  .status{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:22px}
+  .badge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;font-weight:700;font-size:13px;letter-spacing:.8px;background:#2a231c;color:var(--sub)}
+  .badge.on{background:var(--vermelho);color:#fff}
+  .badge.on::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:pisca 1.2s infinite}
+  .badge.teste{background:#3a3220;color:var(--ouro)}
+  @keyframes pisca{50%{opacity:.25}}
+  .metrica b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+  .metrica small{color:var(--sub);font-size:12px}
+  .acoes{margin-left:auto;display:flex;gap:10px}
+  button{font:inherit;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;font-weight:600;background:#2c241c;color:var(--txt)}
+  button:hover{filter:brightness(1.15)}
+  button.primario{background:var(--ouro);color:#1b1611}
+  button.perigo{background:var(--vermelho);color:#fff}
+  button.mini{padding:4px 9px;font-size:13px;border-radius:7px}
+  button:disabled{opacity:.4;cursor:default}
+  label{display:block;font-size:13px;color:var(--sub);margin:12px 0 5px}
+  input,select,textarea{width:100%;font:inherit;color:var(--txt);background:#120f0b;border:1px solid var(--linha);border-radius:9px;padding:9px 11px}
+  textarea{resize:vertical;min-height:60px}
+  .duas{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .check{display:flex;align-items:center;gap:9px;margin-top:12px;color:var(--txt);font-size:14px}
+  .check input{width:auto}
+  ul{list-style:none;margin:0;padding:0}
+  li{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--linha);border-radius:10px;margin-bottom:7px;background:#16120e}
+  li .nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  li .dur{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
+  li .num{color:var(--ouro);font-weight:700;width:22px;text-align:right}
+  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#2c241c;color:var(--sub)}
+  .tag.pronto{background:#1d3326;color:var(--verde)}
+  .tag.erro{background:#3d1b18;color:#ff8a80}
+  .vazio{color:var(--sub);font-size:14px;padding:10px 0}
+  .soltar{border:2px dashed var(--linha);border-radius:12px;padding:20px;text-align:center;color:var(--sub);cursor:pointer;margin-bottom:14px}
+  .soltar.ativo{border-color:var(--ouro);color:var(--ouro)}
+  .barra{height:6px;background:#2c241c;border-radius:9px;overflow:hidden;margin-top:10px;display:none}
+  .barra i{display:block;height:100%;width:0;background:var(--ouro)}
+  .log{font:12px/1.55 ui-monospace,Menlo,monospace;color:var(--sub);max-height:220px;overflow:auto;white-space:pre-wrap}
+  .total{color:var(--sub);font-size:13px;margin-top:8px}
+  .aviso{background:#2b2214;border:1px solid #5a4523;color:#f2d79b;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:12px;display:none}
+  .logo-prev{max-height:54px;margin-top:8px;border-radius:6px;background:#000;display:none}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2c241c;border:1px solid var(--ouro);padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="cruz">✝</div>
+  <div><h1>Live Contínua</h1><span>Liturgia da Palavra de Deus · seus vídeos ao vivo, em loop</span></div>
+</header>
+
+<main>
+  <section class="status">
+    <span id="badge" class="badge">FORA DO AR</span>
+    <div class="metrica"><b id="noAr">—</b><small>no ar há</small></div>
+    <div class="metrica"><b id="termina">—</b><small>termina</small></div>
+    <div class="metrica" style="min-width:220px;max-width:360px"><b id="agora" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</b><small id="agoraSub">tocando agora</small></div>
+    <div class="acoes">
+      <button id="btnIniciar" class="primario">▶ Entrar ao vivo</button>
+      <button id="btnParar" class="perigo" disabled>■ Encerrar</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Playlist da transmissão</h2>
+    <ul id="playlist"></ul>
+    <div class="total" id="totalPlaylist"></div>
+
+    <h2 style="margin-top:26px">Biblioteca</h2>
+    <div class="soltar" id="soltar">Arraste os MP4 aqui ou <u>clique para escolher</u><br><small>Cada vídeo é padronizado em 1080p antes de ir para a live</small>
+      <div class="barra" id="barra"><i></i></div>
+    </div>
+    <input type="file" id="arquivos" accept="video/*" multiple hidden>
+    <ul id="biblioteca"></ul>
+  </section>
+
+  <section>
+    <h2>Destino</h2>
+    <label>Servidor (URL RTMP)</label>
+    <input id="rtmpUrl">
+    <label>Chave de transmissão <span id="chaveInfo"></span></label>
+    <input id="streamKey" type="password" autocomplete="off" placeholder="Cole aqui a chave do YouTube Studio">
+    <div class="check"><input type="checkbox" id="modoTeste"><span>Modo teste (grava em arquivo no servidor, não envia ao YouTube)</span></div>
+
+    <h2 style="margin-top:24px">Transmissão</h2>
+    <div class="duas">
+      <div><label>Duração</label>
+        <select id="horas">
+          <option value="0">Sem parar (24/7)</option><option value="1">1 hora</option><option value="3">3 horas</option>
+          <option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option>
+          <option value="48">48 horas</option><option value="168">7 dias</option>
+        </select></div>
+      <div><label>Qualidade</label>
+        <select id="qualidade"><option value="720p">720p (leve)</option><option value="1080p">1080p (pede VPS mais forte)</option></select></div>
+    </div>
+    <label>Modo</label>
+    <select id="modo">
+      <option value="completo">Completo — logo e letreiro por cima</option>
+      <option value="economico">Econômico — só os vídeos, quase sem uso de CPU</option>
+    </select>
+    <label>Vinheta entre os vídeos</label>
+    <select id="vinheta"></select>
+    <div class="check"><input type="checkbox" id="embaralhar"><span>Embaralhar a ordem a cada início</span></div>
+
+    <h2 style="margin-top:24px">Na tela</h2>
+    <label>Letreiro passando na parte de baixo (muda no ar)</label>
+    <textarea id="letreiro" placeholder="Ex.: Inscreva-se no canal  ✝  Novo Evangelho todos os dias às 5h"></textarea>
+    <div class="check"><input type="checkbox" id="usarLogo"><span>Mostrar logo no canto superior direito</span></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="mini" id="btnLogo">Enviar logo (PNG)</button>
+      <button class="mini" id="btnTirarLogo">Remover logo</button>
+    </div>
+    <input type="file" id="arqLogo" accept="image/*" hidden>
+    <img id="logoPrev" class="logo-prev" alt="logo">
+
+    <button class="primario" id="btnSalvar" style="margin-top:20px;width:100%">Salvar configurações</button>
+    <div class="aviso" id="aviso"></div>
+  </section>
+
+  <section style="grid-column:1/-1">
+    <h2>Registro</h2>
+    <div class="log" id="log">—</div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let estado = null, editando = false;
+
+const hms = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60;
+  return (h ? h + 'h ' : '') + String(m).padStart(h?2:1,'0') + 'min ' + (h ? '' : String(x).padStart(2,'0') + 's'); };
+const dur = s => { s = Math.round(s||0); return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); };
+const toast = t => { $('toast').textContent = t; $('toast').classList.add('show'); setTimeout(() => $('toast').classList.remove('show'), 2600); };
+const api = async (url, opt = {}) => {
+  const r = await fetch(url, { headers: opt.body && !(opt.body instanceof FormData) ? {'Content-Type':'application/json'} : {}, ...opt });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
+  return j;
+};
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function preencherForm(c) {
+  if (editando) return;
+  ['rtmpUrl','horas','qualidade','modo','letreiro'].forEach(k => $(k).value = c[k]);
+  ['modoTeste','embaralhar','usarLogo'].forEach(k => $(k).checked = c[k]);
+  $('chaveInfo').textContent = c.chaveDefinida ? `(salva, termina em …${c.chaveFinal})` : '(não definida)';
+  const vin = $('vinheta'); const atual = c.vinheta;
+  vin.innerHTML = '<option value="">Nenhuma</option>' + estado.biblioteca.filter(v => v.status === 'pronto')
+    .map(v => `<option value="${v.id}">${esc(v.nome)}</option>`).join('');
+  vin.value = atual;
+  $('logoPrev').style.display = c.temLogo ? 'block' : 'none';
+  if (c.temLogo) $('logoPrev').src = '/api/logo?' + Date.now();
+}
+
+function desenhar() {
+  const { config: c, biblioteca: b, live: l } = estado;
+  const badge = $('badge');
+  badge.className = 'badge' + (l.ativa ? (c.modoTeste ? ' teste' : ' on') : '');
+  badge.textContent = l.ativa ? (c.modoTeste ? 'AO VIVO · TESTE' : 'AO VIVO') : 'FORA DO AR';
+  $('noAr').textContent = l.ativa ? hms(l.noAr) : '—';
+  $('termina').textContent = l.ativa ? (l.fim ? new Date(l.fim).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'}) : 'sem parar') : '—';
+  $('agora').textContent = l.agora ? l.agora.nome : '—';
+  $('agoraSub').textContent = l.agora ? `tocando agora · faltam ${dur(l.agora.faltam)} · volta ${l.agora.volta}` + (l.reinicios ? ` · ${l.reinicios} reconexões` : '') : 'tocando agora';
+  $('btnIniciar').disabled = l.ativa; $('btnParar').disabled = !l.ativa;
+
+  const porId = Object.fromEntries(b.map(v => [v.id, v]));
+  const pl = c.playlist.filter(id => porId[id]);
+  $('playlist').innerHTML = pl.length ? pl.map((id, i) => { const v = porId[id]; return `<li>
+      <span class="num">${i+1}</span><span class="nome" title="${esc(v.nome)}">${esc(v.nome)}</span>
+      ${v.status === 'pronto' ? `<span class="dur">${dur(v.duracao)}</span>` : `<span class="tag ${v.status}">${v.status}</span>`}
+      <button class="mini" onclick="mover(${i},-1)" ${i?'':'disabled'}>↑</button>
+      <button class="mini" onclick="mover(${i},1)" ${i<pl.length-1?'':'disabled'}>↓</button>
+      <button class="mini" onclick="tirar('${id}')">✕</button></li>`; }).join('')
+    : '<div class="vazio">Nenhum vídeo na playlist. Adicione da biblioteca abaixo.</div>';
+  const tot = pl.reduce((s, id) => s + (porId[id].duracao || 0), 0);
+  $('totalPlaylist').textContent = pl.length ? `${pl.length} vídeos · uma volta completa dura ${hms(tot)}` : '';
+
+  $('biblioteca').innerHTML = b.length ? b.slice().reverse().map(v => `<li>
+      <span class="nome" title="${esc(v.nome)}">${esc(v.nome)}</span>
+      <span class="tag ${v.status}" title="${esc(v.erro||'')}">${v.status}${v.status==='pronto' ? ' · ' + dur(v.duracao) : ''}</span>
+      ${c.playlist.includes(v.id) ? '' : `<button class="mini" onclick="incluir('${v.id}')">+ playlist</button>`}
+      <button class="mini" onclick="renomear('${v.id}')">✎</button>
+      <button class="mini" onclick="apagar('${v.id}')">🗑</button></li>`).join('')
+    : '<div class="vazio">Nenhum vídeo enviado ainda.</div>';
+
+  $('log').textContent = l.log.length ? l.log.slice().reverse().join('\n') : '—';
+  preencherForm(c);
+}
+
+async function atualizar() { try { estado = await api('/api/estado'); desenhar(); } catch (e) {} }
+setInterval(atualizar, 2000); atualizar();
+
+async function salvarPlaylist(pl) { await api('/api/config', { method:'POST', body: JSON.stringify({ playlist: pl }) }); atualizar(); }
+const listaAtual = () => estado.config.playlist.filter(id => estado.biblioteca.some(v => v.id === id));
+function mover(i, d) { const p = listaAtual(); [p[i], p[i+d]] = [p[i+d], p[i]]; salvarPlaylist(p); }
+function tirar(id) { salvarPlaylist(listaAtual().filter(x => x !== id)); }
+function incluir(id) { salvarPlaylist([...listaAtual(), id]); }
+async function renomear(id) { const v = estado.biblioteca.find(x => x.id === id); const n = prompt('Nome do vídeo:', v.nome);
+  if (n) { await api('/api/videos/' + id, { method:'PATCH', body: JSON.stringify({ nome: n }) }); atualizar(); } }
+async function apagar(id) { const v = estado.biblioteca.find(x => x.id === id);
+  if (confirm(`Apagar "${v.nome}" do servidor?`)) { await api('/api/videos/' + id, { method:'DELETE' }); atualizar(); } }
+
+document.querySelectorAll('section input, section select, section textarea').forEach(el => {
+  el.addEventListener('focus', () => editando = true);
+  el.addEventListener('input', () => editando = true);
+});
+
+$('btnSalvar').onclick = async () => {
+  const corpo = { rtmpUrl: $('rtmpUrl').value, horas: Number($('horas').value), qualidade: $('qualidade').value,
+    modo: $('modo').value, vinheta: $('vinheta').value, letreiro: $('letreiro').value,
+    modoTeste: $('modoTeste').checked, embaralhar: $('embaralhar').checked, usarLogo: $('usarLogo').checked };
+  if ($('streamKey').value.trim()) corpo.streamKey = $('streamKey').value.trim();
+  try {
+    const r = await api('/api/config', { method:'POST', body: JSON.stringify(corpo) });
+    $('streamKey').value = ''; editando = false;
+    $('aviso').style.display = r.aviso ? 'block' : 'none'; $('aviso').textContent = r.aviso;
+    toast('Configurações salvas'); atualizar();
+  } catch (e) { toast(e.message); }
+};
+
+$('btnIniciar').onclick = async () => { try { await api('/api/iniciar', { method:'POST' }); toast('Entrando ao vivo…'); atualizar(); } catch (e) { toast(e.message); } };
+$('btnParar').onclick = async () => { if (confirm('Encerrar a transmissão agora?')) { await api('/api/parar', { method:'POST' }); atualizar(); } };
+
+function enviar(files) {
+  if (!files.length) return;
+  const fd = new FormData(); [...files].forEach(f => fd.append('videos', f));
+  const x = new XMLHttpRequest(); x.open('POST', '/api/videos');
+  $('barra').style.display = 'block';
+  x.upload.onprogress = e => $('barra').firstElementChild.style.width = (e.loaded / e.total * 100) + '%';
+  x.onload = () => { $('barra').style.display = 'none'; toast(x.status === 200 ? 'Enviado! Preparando os vídeos…' : 'Falha no envio'); atualizar(); };
+  x.onerror = () => { $('barra').style.display = 'none'; toast('Falha no envio'); };
+  x.send(fd);
+}
+$('soltar').onclick = () => $('arquivos').click();
+$('arquivos').onchange = e => { enviar(e.target.files); e.target.value = ''; };
+['dragover','dragenter'].forEach(ev => $('soltar').addEventListener(ev, e => { e.preventDefault(); $('soltar').classList.add('ativo'); }));
+['dragleave','drop'].forEach(ev => $('soltar').addEventListener(ev, e => { e.preventDefault(); $('soltar').classList.remove('ativo'); }));
+$('soltar').addEventListener('drop', e => enviar(e.dataTransfer.files));
+
+$('btnLogo').onclick = () => $('arqLogo').click();
+$('arqLogo').onchange = async e => { const fd = new FormData(); fd.append('logo', e.target.files[0]);
+  try { await api('/api/logo', { method:'POST', body: fd }); toast('Logo atualizada'); atualizar(); } catch (er) { toast(er.message); } e.target.value=''; };
+$('btnTirarLogo').onclick = async () => { await api('/api/logo', { method:'DELETE' }); toast('Logo removida'); atualizar(); };
+</script>
+</body>
+</html>

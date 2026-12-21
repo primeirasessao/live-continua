@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulação da live contínua</title>
+<meta name="claude:search" content="Simulação interativa de uma transmissão ao vivo contínua no YouTube, com vídeos em loop de um canal católico. Mostra um player com selo AO VIVO, logo, letreiro rolando e chat, ao lado do painel de controle onde se monta a playlist, a duração e o letreiro. Parece a página de uma live do YouTube junto a um painel de transmissão estilo OBS.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f0d0b;--yt:#0f0f0f;--card:#1b1611;--linha:#33291f;--txt:#f1e9dd;--sub:#a8998a;--ouro:#d7a94b;--verm:#e5352b;--verde:#4fb477}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.topo{background:var(--yt);border-bottom:1px solid #222;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.topo b{font-size:17px}.topo small{color:var(--sub)}
+.selo-sim{margin-left:auto;font-size:13px;color:var(--ouro);border:1px solid #5a4523;padding:4px 10px;border-radius:99px}
+.yt{background:var(--yt);padding:20px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;max-width:1400px;margin:0 auto}
+@media(max-width:980px){.yt{grid-template-columns:minmax(0,1fr)}}
+.player{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9}
+.player canvas{width:100%;height:100%;display:block}
+.info h1{font-size:20px;line-height:1.3;margin:14px 0 8px;font-weight:700}
+.linha-canal{display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--sub);font-size:14px}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--ouro);color:#1b1611;display:grid;place-items:center;font-weight:800;font-size:20px}
+.canal b{color:var(--txt);display:block;font-size:15px}
+.ao-vivo{background:var(--verm);color:#fff;font-weight:700;font-size:12px;padding:3px 8px;border-radius:4px;letter-spacing:.4px}
+.ao-vivo.off{background:#333;color:#aaa}
+.chat{background:#181818;border:1px solid #2a2a2a;border-radius:12px;display:flex;flex-direction:column;height:100%;min-height:380px;max-height:640px}
+.chat header{padding:12px 16px;border-bottom:1px solid #2a2a2a;font-weight:600}
+.msgs{flex:1;overflow:auto;padding:10px 16px;font-size:14px;display:flex;flex-direction:column;gap:8px}
+.msgs p{margin:0}.msgs span{color:#aaa;margin-right:6px}
+.chat footer{padding:12px 16px;border-top:1px solid #2a2a2a;color:#777;font-size:13px}
+</style>
+<div class="topo"><b>YouTube</b><small>visão de quem assiste</small><span class="selo-sim">Simulação — nada é transmitido</span></div>
+<section class="yt">
+  <div>
+    <div class="player"><canvas id="tela" width="1280" height="720"></canvas></div>
+    <div class="info">
+      <h1 id="ytTitulo">Evangelho e Oração • Transmissão 24h</h1>
+      <div class="linha-canal">
+        <div class="avatar">✝</div>
+        <div class="canal"><b>Liturgia da Palavra de Deus</b>@liturgiadapalavradedeus</div>
+        <span id="ytBadge" class="ao-vivo off">OFFLINE</span>
+        <span id="ytAssistindo"></span>
+      </div>
+    </div>
+  </div>
+  <aside class="chat">
+    <header>Chat ao vivo</header>
+    <div class="msgs" id="msgs"><p style="color:#777">O chat abre quando a transmissão começar.</p></div>
+    <footer>Mensagens de exemplo, geradas pela simulação</footer>
+  </aside>
+</section>
+
+<style>
+.painel{max-width:1400px;margin:0 auto;padding:24px 20px 40px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px}
+@media(max-width:980px){.painel{grid-template-columns:minmax(0,1fr)}}
+.painel h2{font-size:22px;margin:0;grid-column:1/-1;display:flex;align-items:center;gap:12px}
+.cruz{width:34px;height:34px;border-radius:8px;background:var(--ouro);color:#1b1611;display:grid;place-items:center;font-weight:800}
+.painel section{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:20px}
+h3{font-size:15px;color:var(--ouro);margin:0 0 12px;font-weight:650}
+.status{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:22px}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;font-weight:700;font-size:13px;background:#2a231c;color:var(--sub)}
+.badge.on{background:var(--verm);color:#fff}.badge.on::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:pisca 1.2s infinite}
+.badge.rec{background:#5a4523;color:#ffe2a6}
+@keyframes pisca{50%{opacity:.25}}
+.metrica b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.metrica small{color:var(--sub);font-size:13px}
+.acoes{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:10px 18px;min-height:44px;cursor:pointer;font-weight:600;background:#2c241c;color:var(--txt)}
+button:hover{filter:brightness(1.15)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ouro);outline-offset:2px}
+.pri{background:var(--ouro);color:#1b1611}.perigo{background:var(--verm);color:#fff}
+.mini{padding:4px 10px;min-height:34px;font-size:13px;border-radius:7px}
+button:disabled{opacity:.4;cursor:default}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 5px}
+input,select,textarea{width:100%;font-size:16px;color:var(--txt);background:#120f0b;border:1px solid var(--linha);border-radius:9px;padding:9px 11px}
+textarea{resize:vertical;min-height:64px}
+.duas{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.check{display:flex;align-items:center;gap:9px;margin-top:12px;font-size:14px;color:var(--txt)}.check input{width:20px;height:20px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--linha);border-radius:10px;margin-bottom:7px;background:#16120e;flex-wrap:wrap}
+li.tocando{border-color:var(--verm);background:#2a1513}
+li .nome{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:120px}
+li .dur{color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
+.num{color:var(--ouro);font-weight:700;width:22px;text-align:right}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:#2c241c;color:var(--sub)}.tag.pronto{background:#1d3326;color:var(--verde)}
+.soltar{border:2px dashed var(--linha);border-radius:12px;padding:18px;text-align:center;color:var(--sub);cursor:pointer;margin-bottom:14px}
+.soltar.ativo{border-color:var(--ouro);color:var(--ouro)}
+.total{color:var(--sub);font-size:13px;margin:6px 0 22px}
+.log{font:13px/1.6 ui-monospace,Menlo,monospace;color:var(--sub);max-height:200px;overflow:auto;white-space:pre-wrap}
+.vel{display:flex;gap:6px;flex-wrap:wrap}.vel button.sel{background:var(--ouro);color:#1b1611}
+.nota{font-size:13px;color:var(--sub);margin-top:8px}
+</style>
+<div class="painel">
+  <h2><span class="cruz">✝</span>Painel da live contínua</h2>
+  <section class="status">
+    <span id="badge" class="badge">FORA DO AR</span>
+    <div class="metrica"><b id="noAr">—</b><small>no ar há</small></div>
+    <div class="metrica"><b id="termina">—</b><small>termina</small></div>
+    <div class="metrica" style="max-width:340px"><b id="agora" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</b><small id="agoraSub">tocando agora</small></div>
+    <div class="acoes">
+      <button id="btnIniciar" class="pri">▶ Entrar ao vivo</button>
+      <button id="btnQueda">Simular queda de internet</button>
+      <button id="btnParar" class="perigo" disabled>■ Encerrar</button>
+    </div>
+  </section>
+
+  <section>
+    <h3>Playlist da transmissão</h3>
+    <ul id="playlist"></ul>
+    <div class="total" id="total"></div>
+    <h3>Biblioteca</h3>
+    <div class="soltar" id="soltar">Arraste MP4 aqui ou toque para escolher<br><small>Na simulação, o arquivo não sai do seu aparelho: só o nome entra na lista</small></div>
+    <input type="file" id="arquivos" accept="video/*" multiple hidden>
+    <ul id="biblioteca"></ul>
+  </section>
+
+  <section>
+    <h3>Transmissão</h3>
+    <label for="titulo">Título da live no YouTube</label>
+    <input id="titulo" value="Evangelho e Oração • Transmissão 24h">
+    <div class="duas">
+      <div><label for="horas">Duração</label>
+        <select id="horas"><option value="0">Sem parar (24/7)</option><option value="1">1 hora</option><option value="3">3 horas</option><option value="12">12 horas</option><option value="24">24 horas</option><option value="168">7 dias</option></select></div>
+      <div><label for="modo">Modo</label>
+        <select id="modo"><option value="completo">Completo (logo e letreiro)</option><option value="economico">Econômico (só vídeos)</option></select></div>
+    </div>
+    <label for="vinheta">Vinheta entre os vídeos</label>
+    <select id="vinheta"></select>
+    <div class="check"><input type="checkbox" id="embaralhar"><label for="embaralhar" style="margin:0;color:var(--txt);font-size:14px">Embaralhar a ordem a cada início</label></div>
+
+    <h3 style="margin-top:24px">Na tela</h3>
+    <label for="letreiro">Letreiro (muda no ar, sem reiniciar)</label>
+    <textarea id="letreiro">Inscreva-se no canal  ✝  Novo Evangelho todos os dias às 5h  ✝  Deixe seu pedido de oração nos comentários</textarea>
+    <div class="check"><input type="checkbox" id="usarLogo" checked><label for="usarLogo" style="margin:0;color:var(--txt);font-size:14px">Mostrar logo no canto superior direito</label></div>
+
+    <h3 style="margin-top:24px">Velocidade da simulação</h3>
+    <div class="vel" id="vel"></div>
+    <p class="nota">Acelere para ver a playlist dar a volta, a vinheta entrar e a live terminar no horário programado.</p>
+  </section>
+
+  <section style="grid-column:1/-1">
+    <h3>Registro</h3>
+    <div class="log" id="log">—</div>
+  </section>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PALETAS = [
+  ['#f6b56b','#f7dfa8','#2f6b4f','#3f8a5f','#7fb069','#fff2c7'],
+  ['#5d7fbf','#bcd3ea','#2c4a6e','#3d6b8f','#8fb3c9','#fff7e0'],
+  ['#2c2350','#8a5a9e','#1f1a3a','#3b2f63','#6b4f8a','#ffd97a'],
+  ['#e9845b','#f9c98b','#7a3b2e','#a8573b','#d98e57','#fff1d6'],
+  ['#7bb8c9','#e3f0e8','#386b5a','#4f8f6f','#a3c98a','#ffffff'],
+];
+let n = 0;
+const video = (nome, min, tipo, falas, pal) => ({ id: 'v' + (++n), nome, dur: min * 60, tipo, falas, pal: PALETAS[pal % PALETAS.length], pronto: true });
+const s = {
+  bib: [
+    video('Evangelho Lc 1,26-38 — A Anunciação', 11.5, 'evangelho', ['Alegra-te, cheia de graça', 'O Senhor está contigo', 'Não tenhas medo, Maria', 'Eis aqui a serva do Senhor'], 0),
+    video('Evangelho Lc 1,39-45 — A Visitação', 10.2, 'evangelho', ['Maria partiu apressadamente', 'Bendita és tu entre as mulheres', 'Feliz aquela que acreditou'], 1),
+    video('Evangelho Mt 1,18-24 — O sonho de José', 9.8, 'evangelho', ['José, filho de Davi, não temas', 'Ele salvará o seu povo', 'Deus conosco'], 2),
+    video('Oração ao Santo Anjo da Guarda', 6.4, 'evangelho', ['Santo Anjo do Senhor', 'meu zeloso guardador', 'me rege, me guarda'], 4),
+    video('Reels — Lc 1,5-25 (vertical)', 1.1, 'reel', ['Não temas, Zacarias', 'Tua prece foi ouvida'], 3),
+    video('Vinheta Liturgia da Palavra', 0.25, 'vinheta', [], 0),
+  ],
+  pl: [], vinheta: '', ativa: false, t: 0, inicio: 0, fim: 0, reinicios: 0, caiu: 0, vel: 1, ordem: [], log: [],
+};
+s.pl = s.bib.filter(v => v.tipo !== 'vinheta').map(v => v.id);
+s.vinheta = s.bib.find(v => v.tipo === 'vinheta').id;
+
+const porId = id => s.bib.find(v => v.id === id);
+const hms = x => { x = Math.max(0, Math.floor(x)); const h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sec = x % 60;
+  return h ? `${h}h ${String(m).padStart(2,'0')}min` : `${m}min ${String(sec).padStart(2,'0')}s`; };
+const mmss = x => { x = Math.round(x); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+const hora = ms => new Date(ms).toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+const registrar = m => { s.log.unshift(new Date(Date.now()).toLocaleTimeString('pt-BR') + ' — ' + m); s.log = s.log.slice(0, 60); $('log').textContent = s.log.join('\n'); };
+
+function montar() {
+  let ids = s.pl.filter(id => porId(id)?.pronto);
+  if ($('embaralhar').checked) ids = ids.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+  const vin = porId($('vinheta').value);
+  s.ordem = [];
+  ids.forEach(id => { s.ordem.push(id); if (vin && id !== vin.id) s.ordem.push(vin.id); });
+}
+function atual() {
+  if (!s.ativa || !s.ordem.length) return null;
+  const total = s.ordem.reduce((a, id) => a + porId(id).dur, 0);
+  let t = s.t % total, i = 0;
+  while (t >= porId(s.ordem[i]).dur) { t -= porId(s.ordem[i]).dur; i++; }
+  return { v: porId(s.ordem[i]), local: t, falta: porId(s.ordem[i]).dur - t, volta: Math.floor(s.t / total) + 1 };
+}
+
+// ---------- desenho do "vídeo" ----------
+const cv = $('tela'), c = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+function cena(w, h, v, rt) {
+  const p = v.pal;
+  if (v.tipo === 'vinheta') {
+    const g = c.createRadialGradient(w/2, h/2, 10, w/2, h/2, w*0.7); g.addColorStop(0, '#3a2a14'); g.addColorStop(1, '#0d0a07');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+    const k = 1 + Math.sin(rt * 2) * 0.04; c.save(); c.translate(w/2, h*0.42); c.scale(k, k);
+    c.fillStyle = '#d7a94b'; c.shadowColor = 'rgba(215,169,75,.6)'; c.shadowBlur = 40;
+    c.fillRect(-h*0.035, -h*0.17, h*0.07, h*0.34); c.fillRect(-h*0.12, -h*0.09, h*0.24, h*0.065); c.restore();
+    c.fillStyle = '#f1e9dd'; c.font = `700 ${h*0.06}px Inter, sans-serif`; c.textAlign = 'center';
+    c.fillText('Liturgia da Palavra de Deus', w/2, h*0.72); return;
+  }
+  const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, p[0]); g.addColorStop(1, p[1]);
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = p[5]; c.globalAlpha = .85; c.beginPath(); c.arc(w*0.74, h*0.27, h*0.11, 0, 7); c.fill(); c.globalAlpha = 1;
+  c.save(); c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 14; c.shadowOffsetY = 6;
+  [0, 1, 2].forEach(i => {
+    const base = h * (0.58 + i * 0.13), amp = h * (0.05 - i * 0.01), drift = rt * 6 * (i + 1);
+    c.fillStyle = p[4 - i]; c.beginPath(); c.moveTo(0, h);
+    for (let x = 0; x <= w; x += 12) c.lineTo(x, base - Math.sin((x + drift) / (w * 0.18) + i) * amp);
+    c.lineTo(w, h); c.fill();
+    if (i === 0) for (let k = 0; k < 9; k++) {
+      const x = w * 0.48 + k * w * 0.055, y = base - Math.sin((x + drift) / (w * 0.18)) * amp - h*0.02, bw = w*0.04, bh = h*0.05;
+      c.fillStyle = ['#f2e3c4','#e8b04b','#5b8cb8','#d86b5b','#9bc59d'][k % 5]; c.fillRect(x, y - bh, bw, bh);
+      c.fillStyle = '#9a4a2f'; c.beginPath(); c.moveTo(x - 4, y - bh); c.lineTo(x + bw/2, y - bh - h*0.03); c.lineTo(x + bw + 4, y - bh); c.fill();
+    }
+  });
+  // personagem lendo
+  const fx = w * 0.3, fy = h * 0.9 + Math.sin(rt * 1.6) * 3, s2 = h / 720;
+  c.fillStyle = '#f4efe6'; c.beginPath(); c.moveTo(fx - 70*s2, fy); c.lineTo(fx - 40*s2, fy - 230*s2); c.lineTo(fx + 40*s2, fy - 230*s2); c.lineTo(fx + 70*s2, fy); c.fill();
+  c.fillStyle = '#b8322a'; c.beginPath(); c.moveTo(fx - 40*s2, fy - 230*s2); c.lineTo(fx - 80*s2, fy); c.lineTo(fx - 25*s2, fy); c.lineTo(fx + 10*s2, fy - 200*s2); c.fill();
+  c.restore();
+  c.strokeStyle = '#ffd97a'; c.lineWidth = 5*s2; c.beginPath(); c.arc(fx, fy - 275*s2, 48*s2, 0, 7); c.stroke();
+  c.fillStyle = '#5a3a22'; c.beginPath(); c.arc(fx, fy - 270*s2, 40*s2, 0, 7); c.fill();
+  c.fillStyle = '#e2b48c'; c.beginPath(); c.arc(fx, fy - 262*s2, 30*s2, 0, 7); c.fill();
+  c.fillStyle = '#6b3e1f'; c.fillRect(fx - 10*s2, fy - 170*s2, 70*s2, 48*s2);
+  c.fillStyle = '#f6ead2'; c.fillRect(fx - 4*s2, fy - 165*s2, 29*s2, 38*s2); c.fillRect(fx + 29*s2, fy - 165*s2, 26*s2, 38*s2);
+  // legenda
+  const fala = v.falas[Math.floor(rt / 3.5) % v.falas.length];
+  c.font = `800 ${h*0.055}px Inter, sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round';
+  c.lineWidth = h*0.012; c.strokeStyle = 'rgba(0,0,0,.85)'; c.strokeText(fala, w*0.62, h*0.8);
+  c.fillStyle = '#fff'; c.fillText(fala, w*0.62, h*0.8);
+}
+
+function tela(rt) {
+  c.setTransform(1, 0, 0, 1, 0, 0); c.textAlign = 'left';
+  const a = atual();
+  if (!a) {
+    c.fillStyle = '#0d0a07'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#a8998a'; c.font = '600 34px Inter, sans-serif'; c.textAlign = 'center';
+    c.fillText(s.fim && !s.ativa && s.log[0]?.includes('concluído') ? 'A transmissão terminou' : 'A transmissão vai começar em breve', W/2, H/2);
+    return;
+  }
+  if (s.caiu > 0) {
+    c.fillStyle = 'rgba(0,0,0,.08)'; c.fillRect(0, 0, W, H);
+    c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.arc(W/2, H/2, 34, rt * 6, rt * 6 + 4.5); c.stroke();
+    return;
+  }
+  if (a.v.tipo === 'reel') {
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    const rw = H * 9 / 16; c.save(); c.translate((W - rw) / 2, 0); c.beginPath(); c.rect(0, 0, rw, H); c.clip(); cena(rw, H, a.v, rt); c.restore();
+  } else cena(W, H, a.v, rt);
+  if (a.v.tipo !== 'vinheta' && a.local * 1 < 6 * Math.max(1, s.vel)) {
+    c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(32, 32, Math.min(W*0.6, 20 + a.v.nome.length * 13), 52);
+    c.fillStyle = '#fff'; c.font = '700 24px Inter, sans-serif'; c.textAlign = 'left'; c.fillText(a.v.nome, 46, 66);
+  }
+  if ($('modo').value === 'completo') {
+    if ($('usarLogo').checked) {
+      c.globalAlpha = .92; c.fillStyle = '#d7a94b'; c.beginPath(); c.arc(W - 74, 74, 42, 0, 7); c.fill();
+      c.fillStyle = '#1b1611'; c.fillRect(W - 79, 48, 10, 52); c.fillRect(W - 92, 62, 36, 9); c.globalAlpha = 1;
+    }
+    const txt = $('letreiro').value.trim();
+    if (txt) {
+      c.font = '700 30px Inter, sans-serif'; const tw = c.measureText(txt).width;
+      const x = W - ((rt * 110) % (W + tw + 40));
+      c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(0, H - 86, W, 50);
+      c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(txt, x, H - 50);
+    }
+  }
+}
+
+// ---------- chat e público ----------
+const NOMES = ['Maria do Carmo', 'José Antônio', 'Ana Clara', 'Francisca', 'João Pedro', 'Rita de Cássia', 'Sebastião', 'Luzia', 'Antônia', 'Paulo Henrique'];
+const FRASES = ['Amém', 'Bom dia! Deus abençoe a todos', 'Assistindo de Natal/RN', 'Ave Maria, cheia de graça', 'Que palavra linda', 'Rezando pela minha família', 'Obrigada por esse canal', 'Glória a Deus', 'Peço oração pela saúde da minha mãe', 'Deixei o like', 'Fico com essa live ligada o dia todo'];
+let pub = 0;
+function chat() {
+  if (!s.ativa || s.caiu > 0) return;
+  const box = $('msgs'); if (box.firstElementChild?.style.color) box.innerHTML = '';
+  const p = document.createElement('p');
+  p.innerHTML = `<span>${esc(NOMES[Math.random() * NOMES.length | 0])}</span>`; p.append(FRASES[Math.random() * FRASES.length | 0]);
+  box.append(p); while (box.children.length > 60) box.firstElementChild.remove(); box.scrollTop = box.scrollHeight;
+}
+
+// ---------- painel ----------
+function desenharListas() {
+  const a = atual();
+  const pl = s.pl.filter(porId);
+  $('playlist').innerHTML = pl.length ? pl.map((id, i) => { const v = porId(id); return `<li class="${a && a.v.id === id ? 'tocando' : ''}">
+    <span class="num">${i + 1}</span><span class="nome" title="${esc(v.nome)}">${esc(v.nome)}</span>
+    ${v.pronto ? `<span class="dur">${mmss(v.dur)}</span>` : '<span class="tag">preparando…</span>'}
+    <button class="mini" data-a="sobe" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Subir">↑</button>
+    <button class="mini" data-a="desce" data-i="${i}" ${i < pl.length - 1 ? '' : 'disabled'} aria-label="Descer">↓</button>
+    <button class="mini" data-a="tira" data-id="${id}" aria-label="Tirar da playlist">✕</button></li>`; }).join('')
+    : '<p class="nota">Nenhum vídeo na playlist.</p>';
+  const tot = pl.reduce((x, id) => x + (porId(id).pronto ? porId(id).dur : 0), 0);
+  $('total').textContent = pl.length ? `${pl.length} vídeos · uma volta completa dura ${hms(tot)} (sem contar a vinheta)` : '';
+  $('biblioteca').innerHTML = s.bib.slice().reverse().map(v => `<li>
+    <span class="nome" title="${esc(v.nome)}">${esc(v.nome)}</span>
+    <span class="tag ${v.pronto ? 'pronto' : ''}">${v.pronto ? 'pronto · ' + mmss(v.dur) : 'preparando…'}</span>
+    ${s.pl.includes(v.id) ? '' : `<button class="mini" data-a="inclui" data-id="${v.id}">+ playlist</button>`}
+    <button class="mini" data-a="apaga" data-id="${v.id}">Apagar</button></li>`).join('');
+  const sel = $('vinheta'), val = sel.value || s.vinheta;
+  sel.innerHTML = '<option value="">Nenhuma</option>' + s.bib.filter(v => v.pronto).map(v => `<option value="${v.id}">${esc(v.nome)}</option>`).join('');
+  sel.value = porId(val) ? val : '';
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const pl = s.pl.filter(porId), i = +b.dataset.i, id = b.dataset.id;
+  if (b.dataset.a === 'sobe') [pl[i - 1], pl[i]] = [pl[i], pl[i - 1]];
+  if (b.dataset.a === 'desce') [pl[i + 1], pl[i]] = [pl[i], pl[i + 1]];
+  s.pl = b.dataset.a === 'tira' ? pl.filter(x => x !== id) : b.dataset.a === 'inclui' ? [...pl, id] : pl;
+  if (b.dataset.a === 'apaga') { s.bib = s.bib.filter(v => v.id !== id); s.pl = s.pl.filter(x => x !== id); }
+  if (s.ativa && b.dataset.a !== 'apaga') registrar('Playlist alterada — vale a partir do próximo início');
+  desenharListas();
+});
+
+function adicionar(files) {
+  [...files].forEach((f, k) => {
+    const v = video(f.name.replace(/\.[^.]+$/, ''), 6 + Math.random() * 6, 'evangelho', ['Palavra da Salvação', 'Glória a vós, Senhor'], k + s.bib.length);
+    v.pronto = false; s.bib.push(v); s.pl.push(v.id);
+    registrar(`Recebido "${v.nome}" — padronizando em 1080p`);
+    setTimeout(() => { v.pronto = true; registrar(`"${v.nome}" pronto`); desenharListas(); }, 3000 + k * 1500);
+  });
+  desenharListas();
+}
+$('soltar').onclick = () => $('arquivos').click();
+$('arquivos').onchange = e => { adicionar(e.target.files); e.target.value = ''; };
+['dragover', 'dragenter'].forEach(ev => $('soltar').addEventListener(ev, e => { e.preventDefault(); $('soltar').classList.add('ativo'); }));
+['dragleave', 'drop'].forEach(ev => $('soltar').addEventListener(ev, e => { e.preventDefault(); $('soltar').classList.remove('ativo'); }));
+$('soltar').addEventListener('drop', e => adicionar(e.dataTransfer.files));
+
+$('btnIniciar').onclick = () => {
+  montar();
+  if (!s.ordem.length) return registrar('Adicione pelo menos um vídeo pronto à playlist');
+  const h = +$('horas').value;
+  Object.assign(s, { ativa: true, t: 0, inicio: Date.now(), fim: h ? h * 3600 : 0, reinicios: 0, caiu: 0 });
+  pub = 30 + Math.random() * 40;
+  registrar(`Transmissão iniciada — ${s.ordem.length} itens, ${h ? h + ' h' : 'sem horário para terminar'}`); status(); desenharListas();
+};
+$('btnParar').onclick = () => { s.ativa = false; registrar('Transmissão encerrada pelo painel'); status(); desenharListas(); };
+$('btnQueda').onclick = () => {
+  if (!s.ativa || s.caiu) return;
+  s.caiu = 5; s.reinicios++; registrar('Envio caiu (conexão perdida). Reconectando em 5 s…');
+};
+$('letreiro').addEventListener('input', () => { clearTimeout(window.__lt); window.__lt = setTimeout(() => s.ativa && registrar('Letreiro trocado no ar'), 800); });
+$('titulo').addEventListener('input', () => $('ytTitulo').textContent = $('titulo').value || 'Sem título');
+$('vel').innerHTML = [[1, '1×'], [10, '10×'], [60, '1 min por segundo'], [600, '10 min por segundo']].map(([v, t]) => `<button class="mini ${v === 1 ? 'sel' : ''}" data-v="${v}">${t}</button>`).join('');
+$('vel').onclick = e => { const b = e.target.closest('button'); if (!b) return; s.vel = +b.dataset.v; [...$('vel').children].forEach(x => x.classList.toggle('sel', x === b)); };
+
+function status() {
+  const a = atual(), live = s.ativa;
+  $('badge').className = 'badge' + (live ? (s.caiu ? ' rec' : ' on') : '');
+  $('badge').textContent = live ? (s.caiu ? 'RECONECTANDO…' : 'AO VIVO') : 'FORA DO AR';
+  $('ytBadge').className = 'ao-vivo' + (live ? '' : ' off'); $('ytBadge').textContent = live ? 'AO VIVO' : 'OFFLINE';
+  $('ytAssistindo').textContent = live ? `${Math.round(pub)} assistindo agora` : '';
+  $('noAr').textContent = live ? hms(s.t) : '—';
+  $('termina').textContent = live ? (s.fim ? hora(s.inicio + s.fim * 1000) : 'sem parar') : '—';
+  $('agora').textContent = a ? a.v.nome : '—';
+  $('agoraSub').textContent = a ? `tocando agora · faltam ${mmss(a.falta)} · volta ${a.volta}${s.reinicios ? ` · ${s.reinicios} reconexão(ões)` : ''}` : 'tocando agora';
+  $('btnIniciar').disabled = live; $('btnParar').disabled = !live; $('btnQueda').disabled = !live || !!s.caiu;
+}
+
+let ult = performance.now(), ultId = '', acc = 0, prox = 2;
+function quadro(agora) {
+  const dt = Math.min(0.1, (agora - ult) / 1000); ult = agora;
+  if (s.ativa) {
+    if (s.caiu > 0) { s.caiu -= dt; if (s.caiu <= 0) { s.caiu = 0; registrar('Reconectado — a live continua'); } }
+    else s.t += dt * s.vel;
+    if (s.fim && s.t >= s.fim) { s.ativa = false; s.t = s.fim; registrar('Transmissão encerrada — Tempo programado concluído'); }
+    pub = Math.max(12, pub + (Math.random() - 0.48) * dt * 6);
+    prox -= dt; if (prox <= 0) { chat(); prox = 1.5 + Math.random() * 3; }
+  }
+  tela(agora / 1000);
+  acc += dt;
+  if (acc > 0.25) { acc = 0; status(); const a = atual(), id = a ? a.v.id : ''; if (id !== ultId) { ultId = id; desenharListas(); } }
+  requestAnimationFrame(quadro);
+}
+desenharListas(); status(); registrar('Simulação pronta — clique em "Entrar ao vivo"');
+requestAnimationFrame(quadro);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+services:
+  live:
+    image: ghcr.io/primeirasessao/live-continua:${IMAGE_TAG:-latest}
+    container_name: live-continua
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      PANEL_USER: ${PANEL_USER:-admin}
+      PANEL_PASSWORD: ${PANEL_PASSWORD:?Defina PANEL_PASSWORD}
+    volumes:
+      - dados:/data
+
+volumes:
+  dados:
