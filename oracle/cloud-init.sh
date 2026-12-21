@@ -1,8 +1,8 @@
 #!/bin/bash
-# Live Contínua — instalação automática na Oracle Cloud (Ubuntu, ARM)
-# Cole este script inteiro em: Criar instância → Opções avançadas → Gerenciamento → Script de inicialização
+# Live Continua - instalacao automatica na Oracle Cloud (Ubuntu, ARM)
+# Cole este script inteiro em: Criar instancia -> Opcoes avancadas -> Gerenciamento -> Script de inicializacao
 #
-# ===== ÚNICA LINHA PARA EDITAR: a senha do painel =====
+# ===== UNICA LINHA PARA EDITAR: a senha do painel =====
 SENHA_PAINEL="troque-esta-senha"
 # ======================================================
 
@@ -25,7 +25,7 @@ for PORTA in 443 80; do
 done
 netfilter-persistent save || iptables-save > /etc/iptables/rules.v4 || true
 
-# 3. Endereço com HTTPS automático: IP-com-tracos.sslip.io
+# 3. Endereco com HTTPS automatico: IP-com-tracos.sslip.io
 IP=$(curl -fsS https://api.ipify.org || curl -fsS https://ifconfig.me)
 DOMINIO="$(echo "$IP" | tr . -).sslip.io"
 
@@ -74,11 +74,11 @@ EOF
 docker compose pull
 docker compose up -d
 
-# 4. Atualização automática: a cada 5 min busca a versão nova no GitHub
-#    (só reinicia o app quando existe versão nova; a live volta sozinha)
+# 4. Atualizacao automatica: a cada 5 min busca a versao nova no GitHub
+#    (so reinicia o app quando existe versao nova; a live volta sozinha)
 cat > /etc/cron.d/live-continua <<'EOF'
 */5 * * * * root cd /opt/live-continua && docker compose pull -q live && docker compose up -d live >> /var/log/live-continua-atualizacao.log 2>&1
 EOF
 chmod 644 /etc/cron.d/live-continua
 
-echo "Painel: https://$DOMINIO  (usuário admin)" | tee /opt/live-continua/ENDERECO.txt
+echo "Painel: https://$DOMINIO  (usuario admin)" | tee /opt/live-continua/ENDERECO.txt
