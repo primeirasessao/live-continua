@@ -58,6 +58,19 @@
   .ag-form{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;gap:12px;align-items:end}
   @media(max-width:900px){.ag-form{grid-template-columns:1fr 1fr}}
   .ag-form label{margin-top:0}
+  .ag-form2{display:grid;grid-template-columns:2fr 1.2fr auto;gap:12px;margin-top:12px}
+  @media(max-width:900px){.ag-form2{grid-template-columns:1fr}}
+  .ag-form2 label:first-child{margin-top:0}
+  .ag-form2 textarea{min-height:118px}
+  .mini-prev{height:56px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#000;display:none}
+  .ag-thumb{height:54px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#000}
+  .ag-thumb.vazia{display:grid;place-items:center;color:#5c5145;font-size:11px;border:1px dashed var(--linha);background:none}
+  .yt-status{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#16120e;border:1px solid var(--linha)}
+  .yt-ponto{width:10px;height:10px;border-radius:50%;background:#5c5145}
+  .yt-ponto.on{background:var(--verde)}
+  .passos{font-size:13px;color:var(--sub);margin:10px 0 0;padding-left:18px}
+  .passos li{display:list-item;border:0;background:none;padding:2px 0;margin:0}
+  code{background:#120f0b;border:1px solid var(--linha);border-radius:6px;padding:1px 6px;font-size:12px;word-break:break-all}
   .ag-videos{display:none;margin-top:12px;max-height:200px;overflow:auto;border:1px solid var(--linha);border-radius:10px;padding:8px 12px;background:#120f0b}
   .ag-videos .check{margin-top:6px}
   .ag-lista{margin-top:18px}
@@ -94,16 +107,29 @@
   <section class="agenda">
     <h2>Agenda de lives</h2>
     <div class="ag-form">
-      <div><label>Título (só para você se organizar)</label><input class="ag" id="agTitulo" placeholder="Ex.: Evangelho do dia — madrugada"></div>
+      <div><label>Título da live no YouTube</label><input class="ag" id="agTitulo" maxlength="100" placeholder="Ex.: Evangelho do dia — Lc 2,1-14 | Liturgia da Palavra"></div>
       <div><label>Começa</label><input class="ag" id="agInicio" type="datetime-local"></div>
       <div><label>Termina</label><input class="ag" id="agFim" type="datetime-local"></div>
       <div><label>Vídeos</label>
         <select class="ag" id="agFonte"><option value="playlist">A playlist da transmissão</option><option value="escolher">Escolher vídeos…</option></select></div>
-      <div style="display:flex;gap:8px">
+    </div>
+    <div class="ag-form2">
+      <div><label>Descrição no YouTube</label><textarea class="ag" id="agDescricao" maxlength="5000" placeholder="Texto que aparece abaixo da live, com links e hashtags"></textarea></div>
+      <div><label>Visibilidade</label>
+        <select class="ag" id="agVisibilidade"><option value="public">Pública</option><option value="unlisted">Não listada (só com o link)</option><option value="private">Privada</option></select>
+        <label>Miniatura (16:9, JPG ou PNG)</label>
+        <div style="display:flex;gap:10px;align-items:center">
+          <button class="mini" id="agEscolherMini" type="button">Escolher imagem</button>
+          <img id="agMiniPrev" class="mini-prev" alt="">
+        </div>
+        <input type="file" id="agMini" accept="image/*" hidden>
+      </div>
+      <div style="display:flex;gap:8px;align-self:end">
         <button class="primario" id="agSalvar">+ Programar</button>
         <button id="agCancelar" style="display:none">Cancelar</button>
       </div>
     </div>
+    <div class="aviso" id="agAvisoYT" style="display:block;margin-top:12px">Conecte o canal no quadro <b>YouTube</b> (abaixo, à direita) para que título, descrição, visibilidade e miniatura sejam aplicados. Sem conexão, a live usa a chave de transmissão e as configurações padrão do YouTube Studio.</div>
     <div class="ag-videos" id="agVideos"></div>
     <ul class="ag-lista" id="agLista"></ul>
     <div class="total">O servidor liga e desliga sozinho nos horários (horário de Brasília/Fortaleza). Uma live programada tem prioridade sobre a manual; se você encerrar uma live programada pelo botão, ela não religa.</div>
@@ -123,7 +149,26 @@
   </section>
 
   <section>
-    <h2>Destino</h2>
+    <h2>YouTube</h2>
+    <div class="yt-status"><span class="yt-ponto" id="ytPonto"></span><span id="ytTexto">Não conectado</span>
+      <button class="mini" id="ytDesconectar" style="margin-left:auto;display:none">Desconectar</button></div>
+    <div id="ytConfig">
+      <ol class="passos">
+        <li>No Google Cloud, crie um cliente OAuth do tipo <b>Aplicativo da Web</b> com este URI de redirecionamento: <code id="ytRetorno"></code></li>
+        <li>Cole aqui o ID e a chave secreta do cliente e salve.</li>
+        <li>Clique em <b>Conectar ao YouTube</b> e escolha o canal.</li>
+      </ol>
+      <label>ID do cliente <span id="ytIdInfo"></span></label>
+      <input id="ytClientId" class="ag" autocomplete="off" placeholder="….apps.googleusercontent.com">
+      <label>Chave secreta do cliente</label>
+      <input id="ytClientSecret" class="ag" type="password" autocomplete="off" placeholder="GOCSPX-…">
+      <div style="display:flex;gap:8px;margin-top:12px">
+        <button class="mini" id="ytSalvar">Salvar credenciais</button>
+        <button class="mini primario" id="ytConectar">Conectar ao YouTube</button>
+      </div>
+    </div>
+
+    <h2 style="margin-top:24px">Destino das lives manuais</h2>
     <label>Servidor (URL RTMP)</label>
     <input id="rtmpUrl">
     <label>Chave de transmissão <span id="chaveInfo"></span></label>
@@ -232,7 +277,7 @@ function desenhar() {
       <button class="mini" onclick="apagar('${v.id}')">🗑</button></li>`).join('')
     : '<div class="vazio">Nenhum vídeo enviado ainda.</div>';
 
-  desenharAgenda();
+  desenharAgenda(); desenharYT();
   $('log').textContent = l.log.length ? l.log.slice().reverse().join('\n') : '—';
   preencherForm(c);
 }
@@ -257,9 +302,13 @@ function desenharAgenda() {
     const tag = noAr ? '<span class="tag noar">no ar</span>' : passada ? '<span class="tag feita">concluída</span>'
       : (a.inicio <= agora ? (a.pulada ? '<span class="tag feita">encerrada por você</span>' : '<span class="tag erro">não iniciou — veja o registro</span>') : (a === prox ? '<span class="tag proxima">próxima</span>' : '<span class="tag">programada</span>'));
     const vids = a.videos.length ? a.videos.map(id => nomes[id] || '(vídeo apagado)').join(', ') : 'playlist da transmissão';
+    const vis = { public: 'pública', unlisted: 'não listada', private: 'privada' }[a.visibilidade || 'public'];
+    const ytInfo = a.ytErro ? `<span style="color:#ff8a80"> · YouTube: ${esc(a.ytErro)}</span>`
+      : a.ytId ? ` · <a href="https://studio.youtube.com/video/${a.ytId}/livestreaming" target="_blank" style="color:var(--ouro)">abrir no YouTube Studio</a>` : '';
     return `<li class="${passada ? 'passada' : ''}">
-      <span class="ag-quando">${dataHora(a.inicio)} → ${mesmoDia(a.inicio, a.fim) ? hora(a.fim) : dataHora(a.fim)}<small>${hms((a.fim - a.inicio) / 1000)}</small></span>
-      <span class="nome" title="${esc(vids)}"><b>${esc(a.titulo)}</b><br><small style="color:var(--sub)">${esc(vids)}</small></span>
+      ${a.temMiniatura ? `<img class="ag-thumb" src="/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}" alt="">` : '<span class="ag-thumb vazia">sem miniatura</span>'}
+      <span class="ag-quando">${dataHora(a.inicio)} → ${mesmoDia(a.inicio, a.fim) ? hora(a.fim) : dataHora(a.fim)}<small>${hms((a.fim - a.inicio) / 1000)} · ${vis}</small></span>
+      <span class="nome" title="${esc(vids)}"><b>${esc(a.titulo)}</b><br><small style="color:var(--sub)">${esc(vids)}${ytInfo}</small></span>
       ${tag}
       ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')">✎</button>`}
       <button class="mini" onclick="apagarAg('${a.id}')">🗑</button></li>`;
@@ -286,7 +335,9 @@ $('agInicio').onchange = () => {   // sugere 1 hora de duração ao escolher o i
 
 function limparAg() {
   agEditando = null; agEscolhidos = new Set();
-  ['agTitulo','agInicio','agFim'].forEach(k => $(k).value = '');
+  ['agTitulo','agInicio','agFim','agDescricao'].forEach(k => $(k).value = '');
+  try { $('agDescricao').value = localStorage.getItem('ultimaDescricao') || ''; $('agVisibilidade').value = localStorage.getItem('ultimaVisibilidade') || 'public'; } catch { $('agVisibilidade').value = 'public'; }
+  agMiniArquivo = null; $('agMiniPrev').style.display = 'none';
   $('agFonte').value = 'playlist'; $('agFonte').onchange();
   $('agSalvar').textContent = '+ Programar'; $('agCancelar').style.display = 'none';
 }
@@ -296,6 +347,9 @@ function editarAg(id) {
   const a = estado.agenda.find(x => x.id === id); if (!a) return;
   agEditando = id; agEscolhidos = new Set(a.videos);
   $('agTitulo').value = a.titulo; $('agInicio').value = paraInput(a.inicio); $('agFim').value = paraInput(a.fim);
+  $('agDescricao').value = a.descricao || ''; $('agVisibilidade').value = a.visibilidade || 'public'; agMiniArquivo = null;
+  $('agMiniPrev').style.display = a.temMiniatura ? 'block' : 'none';
+  if (a.temMiniatura) $('agMiniPrev').src = `/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}`;
   $('agFonte').value = a.videos.length ? 'escolher' : 'playlist'; $('agFonte').onchange();
   $('agSalvar').textContent = 'Salvar alteração'; $('agCancelar').style.display = '';
   $('agTitulo').scrollIntoView({ behavior:'smooth', block:'center' });
@@ -304,13 +358,47 @@ function editarAg(id) {
 $('agSalvar').onclick = async () => {
   if (!$('agInicio').value || !$('agFim').value) return toast('Escolha a data e hora de início e de fim');
   const corpo = { titulo: $('agTitulo').value, inicio: new Date($('agInicio').value).getTime(), fim: new Date($('agFim').value).getTime(),
-    videos: $('agFonte').value === 'escolher' ? [...agEscolhidos] : [] };
+    videos: $('agFonte').value === 'escolher' ? [...agEscolhidos] : [],
+    descricao: $('agDescricao').value, visibilidade: $('agVisibilidade').value };
   if ($('agFonte').value === 'escolher' && !corpo.videos.length) return toast('Marque pelo menos um vídeo');
   try {
-    await api('/api/agenda' + (agEditando ? '/' + agEditando : ''), { method: agEditando ? 'PUT' : 'POST', body: JSON.stringify(corpo) });
-    toast(agEditando ? 'Agendamento alterado' : 'Live programada'); limparAg(); atualizar();
+    $('agSalvar').disabled = true;
+    const r = await api('/api/agenda' + (agEditando ? '/' + agEditando : ''), { method: agEditando ? 'PUT' : 'POST', body: JSON.stringify(corpo) });
+    let item = r.item;
+    if (agMiniArquivo) { const fd = new FormData(); fd.append('miniatura', agMiniArquivo);
+      item = (await api(`/api/agenda/${item.id}/miniatura`, { method:'POST', body: fd })).item; }
+    toast(item.ytErro ? 'Programada, mas o YouTube recusou: ' + item.ytErro : (agEditando ? 'Agendamento alterado' : 'Live programada'));
+    localStorage.setItem('ultimaDescricao', corpo.descricao); localStorage.setItem('ultimaVisibilidade', corpo.visibilidade);
+    limparAg(); atualizar();
   } catch (e) { toast(e.message); }
+  finally { $('agSalvar').disabled = false; }
 };
+let agMiniArquivo = null;
+$('agEscolherMini').onclick = () => $('agMini').click();
+$('agMini').onchange = e => { const f = e.target.files[0]; if (!f) return; agMiniArquivo = f;
+  $('agMiniPrev').src = URL.createObjectURL(f); $('agMiniPrev').style.display = 'block'; e.target.value = ''; };
+// repete a última descrição e visibilidade usadas, para agilizar
+try { $('agDescricao').value = localStorage.getItem('ultimaDescricao') || ''; $('agVisibilidade').value = localStorage.getItem('ultimaVisibilidade') || 'public'; } catch {}
+
+// ---------- YouTube ----------
+let ytCarregado = false;
+async function desenharYT() {
+  const y = estado.youtube;
+  $('ytPonto').className = 'yt-ponto' + (y.conectado ? ' on' : '');
+  $('ytTexto').textContent = y.conectado ? `Conectado ao canal “${y.canal ? y.canal.titulo : ''}”` : (y.credenciais ? 'Credenciais salvas · falta conectar' : 'Não conectado');
+  $('ytDesconectar').style.display = y.conectado ? '' : 'none';
+  $('ytConfig').style.display = y.conectado ? 'none' : '';
+  $('agAvisoYT').style.display = y.conectado ? 'none' : 'block';
+  $('ytIdInfo').textContent = y.credenciais ? `(salvo: ${y.clientIdFinal})` : '';
+  if (!ytCarregado) { ytCarregado = true; try { $('ytRetorno').textContent = (await api('/api/youtube')).retorno; } catch {} }
+}
+$('ytSalvar').onclick = async () => {
+  try { await api('/api/youtube/credenciais', { method:'POST', body: JSON.stringify({ clientId: $('ytClientId').value, clientSecret: $('ytClientSecret').value }) });
+    $('ytClientId').value = ''; $('ytClientSecret').value = ''; toast('Credenciais salvas'); atualizar(); } catch (e) { toast(e.message); }
+};
+$('ytConectar').onclick = () => { location.href = '/oauth/conectar'; };
+$('ytDesconectar').onclick = async () => { if (confirm('Desconectar o canal do YouTube? As próximas lives usarão a chave padrão.')) { await api('/api/youtube/desconectar', { method:'POST' }); atualizar(); } };
+{ const m = new URLSearchParams(location.search).get('yt'); if (m) { setTimeout(() => toast(m), 400); history.replaceState(null, '', '/'); } }
 
 async function apagarAg(id) {
   const a = estado.agenda.find(x => x.id === id);

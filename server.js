@@ -17,6 +17,7 @@ const DIR = {
   originais: path.join(DATA, 'originais'),
   prontos: path.join(DATA, 'prontos'),
   assets: path.join(DATA, 'assets'),
+  miniaturas: path.join(DATA, 'miniaturas'),
 };
 Object.values(DIR).forEach(d => fs.mkdirSync(d, { recursive: true }));
 
@@ -123,13 +124,14 @@ const live = {
   proc: null, ativa: false, parando: false,
   inicio: null, fim: null, reinicios: 0,
   segundos: 0, segmentos: [], log: [],
-  agendamento: null, ids: null,
+  agendamento: null, ids: null, destino: null,
 };
 const registrar = msg => {
   const linha = new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }) + ' — ' + msg;
   live.log.push(linha); if (live.log.length > 200) live.log.shift();
   console.log(linha);
 };
+const yt = require('./youtube')({ arquivo: path.join(DATA, 'youtube.json'), registrar });
 
 function montarLista(lista) {
   let ids = (lista && lista.length ? lista : config.playlist).filter(id => biblioteca.some(v => v.id === id && v.status === 'pronto'));
@@ -151,7 +153,7 @@ function montarLista(lista) {
 function argumentosFfmpeg(segundosRestantes) {
   const a = ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1',
     '-re', '-stream_loop', '-1', '-f', 'concat', '-safe', '0', '-i', F.lista];
-  const destino = config.modoTeste ? F.teste : `${config.rtmpUrl.replace(/\/+$/, '')}/${config.streamKey}`;
+  const destino = config.modoTeste ? F.teste : (live.destino || `${config.rtmpUrl.replace(/\/+$/, '')}/${config.streamKey}`);
   if (config.modo === 'economico') {
     a.push('-map', '0:v', '-map', '0:a', '-c', 'copy');
   } else {
@@ -208,18 +210,18 @@ function lancar() {
   });
 }
 
-function iniciar(ag) {
+function iniciar(ag, destino) {
   if (live.ativa) return { erro: 'A transmissão já está no ar.' };
-  if (!config.modoTeste && !config.streamKey) return { erro: 'Informe a chave de transmissão do YouTube.' };
+  if (!config.modoTeste && !destino && !config.streamKey) return { erro: 'Informe a chave de transmissão do YouTube.' };
   const ids = ag && ag.videos && ag.videos.length ? ag.videos : null;
   const n = montarLista(ids);
   if (!n) return { erro: ag ? `“${ag.titulo}”: nenhum vídeo pronto para tocar.` : 'Adicione pelo menos um vídeo pronto à playlist.' };
   Object.assign(live, {
     ativa: true, parando: false, inicio: Date.now(),
     fim: ag ? ag.fim : (config.horas > 0 ? Date.now() + config.horas * 3600e3 : null),
-    reinicios: 0, segundos: 0, agendamento: ag ? ag.id : null, ids,
+    reinicios: 0, segundos: 0, agendamento: ag ? ag.id : null, ids, destino: destino || null,
   });
-  gravar(F.sessao, { ativa: true, inicio: live.inicio, fim: live.fim, agendamento: live.agendamento, ids });
+  gravar(F.sessao, { ativa: true, inicio: live.inicio, fim: live.fim, agendamento: live.agendamento, ids, destino: live.destino });
   registrar(`Transmissão iniciada${config.modoTeste ? ' (MODO TESTE)' : ''}${ag ? ` pela agenda: “${ag.titulo}”` : ''} — ${n} itens, ` +
     (live.fim ? `até ${quando(live.fim)}` : 'sem horário para terminar'));
   lancar();
@@ -230,7 +232,9 @@ const quando = ms => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/F
 function encerrar(motivo) {
   live.parando = true;
   live.ativa = false;
-  live.agendamento = null; live.ids = null;
+  const ag = agenda.find(a => a.id === live.agendamento);
+  if (ag && ag.ytId && !config.modoTeste) { const id = ag.ytId; setTimeout(() => yt.concluir(id), 8000); }
+  live.agendamento = null; live.ids = null; live.destino = null;
   if (live.proc) live.proc.kill('SIGINT');
   gravar(F.sessao, { ativa: false });
   registrar('Transmissão encerrada — ' + motivo);
@@ -243,7 +247,7 @@ if (sessao.ativa && (!sessao.fim || sessao.fim > Date.now())) {
   setTimeout(() => {
     if (!live.ativa && montarLista(sessao.ids)) {
       Object.assign(live, { ativa: true, parando: false, inicio: sessao.inicio, fim: sessao.fim, reinicios: 0, segundos: 0,
-        agendamento: sessao.agendamento || null, ids: sessao.ids || null });
+        agendamento: sessao.agendamento || null, ids: sessao.ids || null, destino: sessao.destino || null });
       registrar('Servidor reiniciado — retomando a transmissão');
       lancar();
     }
@@ -265,10 +269,67 @@ function conferirAgenda() {
   if (!ag || live.agendamento === ag.id || ag.pulada) return; // parada na mão: não religa
   // chegou a hora de uma live programada: ela tem prioridade sobre a manual
   if (live.ativa) { encerrar(`dando lugar à live programada “${ag.titulo}”`); return setTimeout(conferirAgenda, 4000); }
-  const r = iniciar(ag);
+  if (iniciando) return;
+  iniciando = true;
+  iniciarAgendada(ag).finally(() => { iniciando = false; });
+}
+let iniciando = false;
+async function iniciarAgendada(ag) {
+  let destino = null;
+  if (yt.conectado() && !config.modoTeste) {
+    try {
+      if (ag.ytId) {
+        const st = await yt.situacao(ag.ytId);
+        if (['complete', 'revoked', 'apagada'].includes(st)) ag.ytId = null;
+      }
+      if (!ag.ytId) { await sincronizarYouTube(ag); }
+      if (!ag.ytId) throw new Error(ag.ytErro || 'não consegui criar a transmissão');
+      const s = await yt.vincular(ag.ytId);
+      destino = `${s.url.replace(/\/+$/, '')}/${s.chave}`;
+    } catch (e) {
+      registrar(`YouTube: ${e.message}` + (config.streamKey ? ' — usando a chave de transmissão padrão' : ''));
+      if (!config.streamKey) { ultimoErroAgenda = e.message; return; }
+    }
+  }
+  if (live.ativa || agendaAtual() !== ag) return;
+  const r = iniciar(ag, destino);
   if (r.erro && r.erro !== ultimoErroAgenda) registrar('Agenda: não consegui iniciar — ' + r.erro);
   ultimoErroAgenda = r.erro || '';
 }
+
+// cria/atualiza no YouTube a transmissão de um agendamento (título, descrição, visibilidade, miniatura)
+async function sincronizarYouTube(ag) {
+  if (!yt.conectado() || ag.fim <= Date.now()) return;
+  try {
+    if (ag.ytId) { if (!(await yt.atualizarTransmissao(ag))) ag.ytId = null; }
+    if (!ag.ytId) { ag.ytId = await yt.criarTransmissao(ag); ag.miniaturaEnviada = false; registrar(`YouTube: transmissão criada para “${ag.titulo}”`); }
+    delete ag.ytErro;
+    if (ag.temMiniatura && !ag.miniaturaEnviada) {
+      try { await yt.enviarMiniatura(ag.ytId, path.join(DIR.miniaturas, ag.id + '.jpg')); ag.miniaturaEnviada = true; }
+      catch (e) { ag.ytErro = 'miniatura: ' + e.message; registrar(`YouTube: miniatura de “${ag.titulo}” não foi aceita — ${e.message}`); }
+    }
+  } catch (e) {
+    ag.ytErro = e.message; registrar(`YouTube: “${ag.titulo}” — ${e.message}`);
+  }
+  salvarAgenda();
+}
+const sincronizarTodos = async () => { for (const a of agenda.filter(x => x.fim > Date.now() && (!x.ytId || x.ytErro))) await sincronizarYouTube(a); };
+setInterval(sincronizarTodos, 10 * 60e3);
+
+// se o YouTube encerrar a transmissão no meio do horário (queda longa), abre outra e continua
+setInterval(async () => {
+  if (!live.ativa || !live.agendamento || !yt.conectado() || config.modoTeste) return;
+  const ag = agenda.find(a => a.id === live.agendamento);
+  if (!ag || !ag.ytId || ag.fim - Date.now() < 120e3) return;
+  try {
+    const st = await yt.situacao(ag.ytId);
+    if (['complete', 'revoked', 'apagada'].includes(st)) {
+      registrar(`YouTube encerrou a transmissão de “${ag.titulo}” antes da hora — abrindo outra`);
+      ag.ytId = null; await sincronizarYouTube(ag);
+      if (ag.ytId) await yt.vincular(ag.ytId);
+    }
+  } catch (e) { /* tenta de novo no próximo minuto */ }
+}, 60e3);
 setInterval(conferirAgenda, 5000);
 setTimeout(conferirAgenda, 5000);
 
@@ -282,7 +343,10 @@ function validarAgendamento(b, ignorar) {
   if (choque) return { erro: `Bate com “${choque.titulo}” (${quando(choque.inicio)} – ${quando(choque.fim)}).` };
   const videos = Array.isArray(b.videos) ? b.videos.filter(id => biblioteca.some(v => v.id === id)) : [];
   const titulo = String(b.titulo || '').trim().slice(0, 100) || 'Live programada';
-  return { inicio, fim, videos, titulo };
+  const descricao = String(b.descricao || '').slice(0, 5000);
+  const visibilidade = ['public', 'unlisted', 'private'].includes(b.visibilidade) ? b.visibilidade : 'public';
+  if (/[<>]/.test(titulo)) return { erro: 'O YouTube não aceita os caracteres < e > no título.' };
+  return { inicio, fim, videos, titulo, descricao, visibilidade };
 }
 
 function tocandoAgora() {
@@ -320,6 +384,7 @@ app.get('/api/estado', (req, res) => res.json({
     agendamento: live.agendamento,
   },
   agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),
+  youtube: yt.publico(),
   servidorAgora: Date.now(),
 }));
 
@@ -387,22 +452,24 @@ app.post('/api/logo', uploadLogo.single('logo'), (req, res) => {
 app.get('/api/logo', (req, res) => fs.existsSync(F.logo) ? res.sendFile(F.logo) : res.status(404).end());
 app.delete('/api/logo', (req, res) => { fs.rmSync(F.logo, { force: true }); res.json({ ok: true }); });
 
-app.post('/api/agenda', (req, res) => {
+app.post('/api/agenda', async (req, res) => {
   const v = validarAgendamento(req.body || {});
   if (v.erro) return res.status(400).json(v);
   const item = { id: crypto.randomUUID(), ...v, criadoEm: Date.now() };
   agenda.push(item); salvarAgenda();
   registrar(`Agendada: “${item.titulo}” de ${quando(item.inicio)} até ${quando(item.fim)}`);
+  await sincronizarYouTube(item);
   setTimeout(conferirAgenda, 500);
   res.json({ ok: true, item });
 });
-app.put('/api/agenda/:id', (req, res) => {
+app.put('/api/agenda/:id', async (req, res) => {
   const item = agenda.find(a => a.id === req.params.id);
   if (!item) return res.status(404).json({ erro: 'Agendamento não encontrado' });
   const v = validarAgendamento({ ...item, ...req.body }, item.id);
   if (v.erro) return res.status(400).json(v);
   Object.assign(item, v); delete item.pulada; salvarAgenda();
   registrar(`Agenda alterada: “${item.titulo}” de ${quando(item.inicio)} até ${quando(item.fim)}`);
+  await sincronizarYouTube(item);
   setTimeout(conferirAgenda, 500);
   res.json({ ok: true, item });
 });
@@ -410,14 +477,68 @@ app.delete('/api/agenda/:id', (req, res) => {
   const item = agenda.find(a => a.id === req.params.id);
   if (!item) return res.status(404).json({ erro: 'Agendamento não encontrado' });
   agenda = agenda.filter(a => a.id !== item.id); salvarAgenda();
+  fs.rmSync(path.join(DIR.miniaturas, item.id + '.jpg'), { force: true });
   registrar(`Agendamento removido: “${item.titulo}”`);
+  // a do YouTube some junto se ainda não aconteceu (se estiver no ar, é encerrada)
+  if (item.ytId && yt.conectado() && item.fim > Date.now()) {
+    (live.agendamento === item.id ? yt.concluir(item.ytId) : yt.apagarTransmissao(item.ytId)).catch(e => registrar('YouTube: ' + e.message));
+  }
   setTimeout(conferirAgenda, 500);
   res.json({ ok: true });
 });
+// miniatura de um agendamento: convertida para JPG 1280x720 (o YouTube aceita até 2 MB)
+const uploadImg = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1024 ** 2 } });
+app.post('/api/agenda/:id/miniatura', uploadImg.single('miniatura'), async (req, res) => {
+  const item = agenda.find(a => a.id === req.params.id);
+  if (!item) return res.status(404).json({ erro: 'Agendamento não encontrado' });
+  if (!req.file) return res.status(400).json({ erro: 'Envie uma imagem' });
+  const tmp = path.join(DIR.miniaturas, item.id + '.up');
+  const destino = path.join(DIR.miniaturas, item.id + '.jpg');
+  fs.writeFileSync(tmp, req.file.buffer);
+  const converter = q => new Promise(r => execFile('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-frames:v', '1',
+    '-vf', 'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2:black', '-q:v', String(q), destino], e => r(!e)));
+  let ok = await converter(2);
+  if (ok && fs.statSync(destino).size > 1.9 * 1024 ** 2) ok = await converter(6);
+  fs.rmSync(tmp, { force: true });
+  if (!ok) return res.status(400).json({ erro: 'Imagem inválida' });
+  item.temMiniatura = true; item.miniaturaEnviada = false; item.miniaturaVersao = Date.now(); salvarAgenda();
+  await sincronizarYouTube(item);
+  res.json({ ok: true, item });
+});
+app.get('/api/agenda/:id/miniatura', (req, res) => {
+  const f = path.join(DIR.miniaturas, req.params.id.replace(/[^\w-]/g, '') + '.jpg');
+  fs.existsSync(f) ? res.sendFile(f) : res.status(404).end();
+});
+
+// ---------- conexão com o YouTube ----------
+const retornoOAuth = req => `${req.headers['x-forwarded-proto'] || req.protocol}://${req.headers.host}/oauth/retorno`;
+app.get('/api/youtube', (req, res) => res.json({ ...yt.publico(), retorno: retornoOAuth(req) }));
+app.post('/api/youtube/credenciais', (req, res) => {
+  const { clientId, clientSecret } = req.body || {};
+  if (clientId && !/\.apps\.googleusercontent\.com$/.test(clientId.trim())) return res.status(400).json({ erro: 'O ID do cliente termina em .apps.googleusercontent.com' });
+  yt.definirCredenciais(clientId, clientSecret);
+  res.json({ ok: true, ...yt.publico() });
+});
+app.get('/oauth/conectar', (req, res) => {
+  if (!yt.publico().credenciais) return res.redirect('/?yt=' + encodeURIComponent('Cole o ID e a chave secreta do cliente primeiro'));
+  res.redirect(yt.urlAutorizacao(retornoOAuth(req)));
+});
+app.get('/oauth/retorno', async (req, res) => {
+  try {
+    if (req.query.error) throw new Error(req.query.error === 'access_denied' ? 'autorização cancelada' : req.query.error);
+    const canal = await yt.concluirAutorizacao(req.query.code, req.query.state, retornoOAuth(req));
+    sincronizarTodos();
+    res.redirect('/?yt=' + encodeURIComponent('Conectado ao canal ' + canal.titulo));
+  } catch (e) { res.redirect('/?yt=' + encodeURIComponent('Não conectou: ' + e.message)); }
+});
+app.post('/api/youtube/desconectar', (req, res) => { yt.desconectar(); res.json({ ok: true }); });
+
 // agendamentos que já terminaram saem da lista depois de 7 dias
 setInterval(() => {
   const antes = agenda.length;
-  agenda = agenda.filter(a => a.fim > Date.now() - 7 * 24 * 3600e3);
+  const velhas = agenda.filter(a => a.fim <= Date.now() - 7 * 24 * 3600e3);
+  velhas.forEach(a => fs.rmSync(path.join(DIR.miniaturas, a.id + '.jpg'), { force: true }));
+  agenda = agenda.filter(a => !velhas.includes(a));
   if (agenda.length !== antes) salvarAgenda();
 }, 3600e3);
 

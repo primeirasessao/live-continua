@@ -39,6 +39,16 @@ Enquanto a variável `HOSTINGER_VM_ID` não existir, o push só monta a imagem e
 - **Modo teste**: grava em arquivo em vez de enviar ao YouTube. Use por poucos minutos.
 - **Agenda de lives**: programe quantas quiser, cada uma com data e hora de início e de fim, usando a playlist ou vídeos escolhidos. O servidor liga e desliga sozinho (horário de Fortaleza/Brasília). Horários que se sobrepõem são recusados. Uma live programada tem prioridade sobre a manual, e uma live programada que você encerra pelo botão não religa.
 
+## Integração com o YouTube (opcional, recomendada)
+Com o canal conectado, cada live da agenda é criada no YouTube com **título, descrição, visibilidade (pública, não listada ou privada) e miniatura**, já aparece no canal como "programada" e entra no ar sozinha. O app cria a própria chave de transmissão; não é preciso colar chave para as lives da agenda.
+
+1. Em console.cloud.google.com, crie um projeto e ative a **YouTube Data API v3**.
+2. Configure a **tela de consentimento** (Externo) e **publique o app** (em modo de teste o acesso expira em 7 dias).
+3. Crie um **ID do cliente OAuth** do tipo *Aplicativo da Web* com o URI de redirecionamento `https://live.taberion.com.br/oauth/retorno`.
+4. No painel, quadro **YouTube**: cole o ID e a chave secreta, salve e clique em **Conectar ao YouTube**.
+
+Miniatura personalizada exige o canal verificado por telefone (youtube.com/verify).
+
 ## No YouTube
 1. YouTube Studio → **Criar → Transmitir ao vivo → Streaming** (na primeira vez, a liberação pode levar até 24 h).
 2. Copie a **chave de transmissão** e cole no painel. Ela fica só no servidor.
