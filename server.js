@@ -128,8 +128,9 @@ const live = {
   proc: null, ativa: false, parando: false,
   inicio: null, fim: null, reinicios: 0,
   segundos: 0, segmentos: [], log: [],
-  agendamento: null, ids: null, destino: null,
+  agendamento: null, ids: null, destino: null, falhas: 0, semAlertas: false, sinalEm: 0,
 };
+const inicioServidor = Date.now();
 const registrar = msg => {
   const linha = new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }) + ' — ' + msg;
   live.log.push(linha); if (live.log.length > 200) live.log.shift();
@@ -182,7 +183,7 @@ function argumentosFfmpeg(segundosRestantes) {
   const a = ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1',
     '-re', '-stream_loop', '-1', '-f', 'concat', '-safe', '0', '-i', F.lista];
   const destino = config.modoTeste ? F.teste : (live.destino || `${config.rtmpUrl.replace(/\/+$/, '')}/${config.streamKey}`);
-  live.comAlertas = config.modo !== 'economico' && cartoes.disponivel;
+  live.comAlertas = config.modo !== 'economico' && cartoes.disponivel && !live.semAlertas;
   if (config.modo === 'economico') {
     a.push('-map', '0:v', '-map', '0:a', '-c', 'copy');
   } else {
@@ -192,7 +193,7 @@ function argumentosFfmpeg(segundosRestantes) {
     let caixa = null;
     if (live.comAlertas) {
       caixa = cartoes.ajustar(H);
-      a.push('-thread_queue_size', '8', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${caixa.w}x${caixa.h}`, '-r', String(cartoes.FPS), '-i', 'pipe:3');
+      a.push('-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${caixa.w}x${caixa.h}`, '-r', String(cartoes.FPS), '-i', 'pipe:3');
     }
     const fs_ = Math.round(H * 0.045);
     let g = `[0:v]scale=${W}:${H},fps=30[v0]`;
@@ -237,6 +238,7 @@ function lancar() {
   p.stdout.on('data', d => {
     buf += d;
     const m = buf.match(/out_time_us=(\d+)/g);
+    if (m) { const antes = live.segundos; setImmediate(() => { if (live.segundos > antes) live.sinalEm = Date.now(); }); }
     if (m) live.segundos = live.base + parseInt(m[m.length - 1].split('=')[1], 10) / 1e6;
     buf = buf.slice(-500);
   });
@@ -246,6 +248,9 @@ function lancar() {
     if (live.parando) return;
     if (live.fim && Date.now() >= live.fim - 2000) return encerrar('Tempo programado concluído');
     live.reinicios++; historico.queda();
+    // envio que nem começou: conta a falha e, se insistir, tenta sem os cartões de alerta
+    live.falhas = live.segundos - live.base < 2 ? live.falhas + 1 : 0;
+    if (live.falhas >= 2 && live.comAlertas) { live.semAlertas = true; registrar('O envio falhou com os alertas ligados — seguindo a live sem eles'); }
     registrar(`Envio caiu (código ${code}). ${erro.trim().split('\n').pop() || ''} Reconectando em 5 s…`);
     setTimeout(() => { if (live.ativa && !live.parando) lancar(); }, 5000);
   });
@@ -261,7 +266,7 @@ function iniciar(ag, destino) {
   Object.assign(live, {
     ativa: true, parando: false, inicio: Date.now(),
     fim: ag ? ag.fim : (config.horas > 0 ? Date.now() + config.horas * 3600e3 : null),
-    reinicios: 0, segundos: 0, agendamento: ag ? ag.id : null, ids, destino: destino || null,
+    reinicios: 0, segundos: 0, falhas: 0, semAlertas: false, agendamento: ag ? ag.id : null, ids, destino: destino || null,
   });
   gravar(F.sessao, { ativa: true, inicio: live.inicio, fim: live.fim, agendamento: live.agendamento, ids, destino: live.destino });
   if (!config.modoTeste) historico.abrir(ag, live.inicio);
@@ -439,7 +444,7 @@ app.get('/api/estado', (req, res) => res.json({
   live: {
     ativa: live.ativa, inicio: live.inicio, fim: live.fim, reinicios: live.reinicios,
     noAr: live.inicio && live.ativa ? (Date.now() - live.inicio) / 1000 : 0,
-    agora: tocandoAgora(), log: live.log.slice(-40), enviando: !!live.proc,
+    agora: tocandoAgora(), log: live.log.slice(-40), enviando: !!live.proc, semSinal: live.ativa && Date.now() - Math.max(live.inicio, live.sinalEm, inicioServidor) > 15e3,
     agendamento: live.agendamento,
   },
   agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),

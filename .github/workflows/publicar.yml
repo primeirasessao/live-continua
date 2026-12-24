@@ -36,6 +36,20 @@ jobs:
           curl -fsS http://localhost:8080/api/estado | grep -q '"disponivel":true' || { docker logs prova; exit 1; }
           for x in inscrito membro superchat; do curl -fsS http://localhost:8080/api/alertas/previa/$x | head -c 4 | grep -q PNG || { docker logs prova; exit 1; }; done
           docker exec prova ffmpeg -version | head -1
+      - name: Rodar uma live de verdade na imagem (com alertas)
+        run: |
+          B=http://localhost:8080; J='Content-Type: application/json'
+          docker exec prova ffmpeg -v error -y -f lavfi -i testsrc=s=640x360:r=30 -f lavfi -i sine -t 5 -pix_fmt yuv420p /tmp/v.mp4
+          docker cp prova:/tmp/v.mp4 v.mp4
+          curl -fsS -X POST $B/api/config -H "$J" -d '{"modoTeste":true,"letreiro":"Teste"}' >/dev/null
+          N=$(date +%s)000
+          ID=$(curl -fsS -X POST $B/api/agenda -H "$J" -d "{\"titulo\":\"Prova\",\"inicio\":$N,\"fim\":$((N+600000))}" | jq -r .item.id)
+          curl -fsS -F "videos=@v.mp4" "$B/api/videos?dono=$ID" >/dev/null
+          sleep 25
+          curl -fsS -X POST $B/api/alertas/teste/superchat || { docker logs prova; exit 1; }
+          sleep 15
+          curl -fsS $B/api/estado | jq -e '.live.ativa and .live.enviando and .live.reinicios == 0 and .alertas.noVideo' || { docker logs prova; exit 1; }
+          docker exec prova sh -c 'ls -la /data/teste_saida.flv && test $(stat -c %s /data/teste_saida.flv) -gt 500000' || { docker logs prova; exit 1; }
       - uses: docker/build-push-action@v6
         with:
           context: .

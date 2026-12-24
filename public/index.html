@@ -617,8 +617,8 @@ function preencherForm(c) {
 function desenhar() {
   const { config: c, biblioteca: b, live: l } = estado;
   const badge = $('badge');
-  badge.className = 'badge' + (l.ativa ? (c.modoTeste ? ' teste' : ' on') : '');
-  badge.textContent = l.ativa ? (c.modoTeste ? 'AO VIVO · TESTE' : 'AO VIVO') : 'FORA DO AR';
+  badge.className = 'badge' + (l.ativa && !l.semSinal ? (c.modoTeste ? ' teste' : ' on') : '');
+  badge.textContent = l.semSinal ? 'SEM SINAL' : l.ativa ? (c.modoTeste ? 'AO VIVO · TESTE' : 'AO VIVO') : 'FORA DO AR';
   $('noAr').textContent = l.ativa ? hms(l.noAr) : '—';
   $('termina').textContent = l.ativa ? (l.fim ? new Date(l.fim).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'}) : 'sem parar') : '—';
   $('agora').textContent = l.agora ? l.agora.nome : '—';
@@ -971,8 +971,8 @@ function desenharExtras() {
   desenharAlertas(); desenharAoVivo(); desenharProgramacao(false);
   const { live: l, agenda, biblioteca: b, config: c, youtube: y } = estado;
   const agora = Date.now();
-  $('pontoMenu').className = 'ponto' + (l.ativa ? ' on' : '');
-  $('textoMenu').textContent = l.ativa ? (c.modoTeste ? 'No ar · teste' : 'Ao vivo agora') : 'Fora do ar';
+  $('pontoMenu').className = 'ponto' + (l.ativa && !l.semSinal ? ' on' : '');
+  $('textoMenu').textContent = l.semSinal ? 'Sem sinal — tentando' : l.ativa ? (c.modoTeste ? 'No ar · teste' : 'Ao vivo agora') : 'Fora do ar';
   // aro: progresso até o fim programado, ou da volta da playlist
   let frac = 0;
   if (l.ativa && l.fim && l.inicio) frac = Math.min(1, (agora - l.inicio) / (l.fim - l.inicio));
