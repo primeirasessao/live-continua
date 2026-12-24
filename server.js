@@ -359,6 +359,8 @@ function tocandoAgora() {
 
 // ---------- servidor web ----------
 const app = express();
+// páginas públicas exigidas pelo Google (página inicial e política de privacidade)
+app.get(['/sobre', '/privacidade'], (req, res) => res.sendFile(path.join(__dirname, 'publico', req.path.slice(1) + '.html')));
 app.use((req, res, next) => {
   if (!PASS) return next();
   const [u, p] = Buffer.from((req.headers.authorization || '').split(' ')[1] || '', 'base64').toString().split(':');
