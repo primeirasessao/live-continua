@@ -54,6 +54,20 @@
   .total{color:var(--sub);font-size:13px;margin-top:8px}
   .aviso{background:#2b2214;border:1px solid #5a4523;color:#f2d79b;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:12px;display:none}
   .logo-prev{max-height:54px;margin-top:8px;border-radius:6px;background:#000;display:none}
+  .agenda{grid-column:1/-1}
+  .ag-form{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;gap:12px;align-items:end}
+  @media(max-width:900px){.ag-form{grid-template-columns:1fr 1fr}}
+  .ag-form label{margin-top:0}
+  .ag-videos{display:none;margin-top:12px;max-height:200px;overflow:auto;border:1px solid var(--linha);border-radius:10px;padding:8px 12px;background:#120f0b}
+  .ag-videos .check{margin-top:6px}
+  .ag-lista{margin-top:18px}
+  .ag-lista li{flex-wrap:wrap}
+  .ag-quando{font-variant-numeric:tabular-nums;color:var(--txt);font-weight:600;min-width:250px}
+  .ag-quando small{display:block;color:var(--sub);font-weight:400}
+  .tag.noar{background:var(--vermelho);color:#fff}
+  .tag.proxima{background:#3a3220;color:var(--ouro)}
+  .tag.feita{background:#22201c;color:#776c5f}
+  li.passada{opacity:.55}
   .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2c241c;border:1px solid var(--ouro);padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none}
   .toast.show{opacity:1}
 </style>
@@ -70,10 +84,29 @@
     <div class="metrica"><b id="noAr">—</b><small>no ar há</small></div>
     <div class="metrica"><b id="termina">—</b><small>termina</small></div>
     <div class="metrica" style="min-width:220px;max-width:360px"><b id="agora" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</b><small id="agoraSub">tocando agora</small></div>
+    <div class="metrica"><b id="proxima" style="font-size:16px">—</b><small id="proximaSub">próxima live programada</small></div>
     <div class="acoes">
       <button id="btnIniciar" class="primario">▶ Entrar ao vivo</button>
       <button id="btnParar" class="perigo" disabled>■ Encerrar</button>
     </div>
+  </section>
+
+  <section class="agenda">
+    <h2>Agenda de lives</h2>
+    <div class="ag-form">
+      <div><label>Título (só para você se organizar)</label><input class="ag" id="agTitulo" placeholder="Ex.: Evangelho do dia — madrugada"></div>
+      <div><label>Começa</label><input class="ag" id="agInicio" type="datetime-local"></div>
+      <div><label>Termina</label><input class="ag" id="agFim" type="datetime-local"></div>
+      <div><label>Vídeos</label>
+        <select class="ag" id="agFonte"><option value="playlist">A playlist da transmissão</option><option value="escolher">Escolher vídeos…</option></select></div>
+      <div style="display:flex;gap:8px">
+        <button class="primario" id="agSalvar">+ Programar</button>
+        <button id="agCancelar" style="display:none">Cancelar</button>
+      </div>
+    </div>
+    <div class="ag-videos" id="agVideos"></div>
+    <ul class="ag-lista" id="agLista"></ul>
+    <div class="total">O servidor liga e desliga sozinho nos horários (horário de Brasília/Fortaleza). Uma live programada tem prioridade sobre a manual; se você encerrar uma live programada pelo botão, ela não religa.</div>
   </section>
 
   <section>
@@ -199,8 +232,91 @@ function desenhar() {
       <button class="mini" onclick="apagar('${v.id}')">🗑</button></li>`).join('')
     : '<div class="vazio">Nenhum vídeo enviado ainda.</div>';
 
+  desenharAgenda();
   $('log').textContent = l.log.length ? l.log.slice().reverse().join('\n') : '—';
   preencherForm(c);
+}
+
+// ---------- agenda ----------
+const dataHora = ms => new Date(ms).toLocaleString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+const hora = ms => new Date(ms).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+const mesmoDia = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
+const paraInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+let agEditando = null, agEscolhidos = new Set();
+
+function desenharAgenda() {
+  const { agenda, live: l, biblioteca: b } = estado;
+  const agora = Date.now();
+  const nomes = Object.fromEntries(b.map(v => [v.id, v.nome]));
+  const prox = agenda.find(a => a.inicio > agora);
+  $('proxima').textContent = prox ? dataHora(prox.inicio) : '—';
+  $('proximaSub').textContent = prox ? 'próxima: ' + prox.titulo : 'próxima live programada';
+  $('agLista').innerHTML = agenda.length ? agenda.map(a => {
+    const noAr = l.ativa && l.agendamento === a.id;
+    const passada = a.fim <= agora;
+    const tag = noAr ? '<span class="tag noar">no ar</span>' : passada ? '<span class="tag feita">concluída</span>'
+      : (a.inicio <= agora ? (a.pulada ? '<span class="tag feita">encerrada por você</span>' : '<span class="tag erro">não iniciou — veja o registro</span>') : (a === prox ? '<span class="tag proxima">próxima</span>' : '<span class="tag">programada</span>'));
+    const vids = a.videos.length ? a.videos.map(id => nomes[id] || '(vídeo apagado)').join(', ') : 'playlist da transmissão';
+    return `<li class="${passada ? 'passada' : ''}">
+      <span class="ag-quando">${dataHora(a.inicio)} → ${mesmoDia(a.inicio, a.fim) ? hora(a.fim) : dataHora(a.fim)}<small>${hms((a.fim - a.inicio) / 1000)}</small></span>
+      <span class="nome" title="${esc(vids)}"><b>${esc(a.titulo)}</b><br><small style="color:var(--sub)">${esc(vids)}</small></span>
+      ${tag}
+      ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')">✎</button>`}
+      <button class="mini" onclick="apagarAg('${a.id}')">🗑</button></li>`;
+  }).join('') : '<div class="vazio">Nada programado ainda. Escolha início e fim acima e clique em Programar.</div>';
+  if ($('agFonte').value === 'escolher') desenharEscolha();
+}
+
+function desenharEscolha() {
+  const prontos = estado.biblioteca.filter(v => v.status === 'pronto');
+  const chave = prontos.map(v => v.id).join() + '|' + [...agEscolhidos].join();
+  if ($('agVideos').dataset.chave === chave) return;
+  $('agVideos').dataset.chave = chave;
+  $('agVideos').innerHTML = prontos.length ? prontos.map(v => `<label class="check"><input type="checkbox" class="ag" value="${v.id}" ${agEscolhidos.has(v.id) ? 'checked' : ''}
+      onchange="this.checked ? agEscolhidos.add(this.value) : agEscolhidos.delete(this.value); $('agVideos').dataset.chave=''"><span>${esc(v.nome)} <small style="color:var(--sub)">${dur(v.duracao)}</small></span></label>`).join('')
+    : '<div class="vazio">Nenhum vídeo pronto na biblioteca.</div>';
+}
+$('agFonte').onchange = () => { $('agVideos').style.display = $('agFonte').value === 'escolher' ? 'block' : 'none'; $('agVideos').dataset.chave = ''; desenharEscolha(); };
+
+$('agInicio').onchange = () => {   // sugere 1 hora de duração ao escolher o início
+  if (!$('agInicio').value) return;
+  const ini = new Date($('agInicio').value).getTime();
+  if (!$('agFim').value || new Date($('agFim').value).getTime() <= ini) $('agFim').value = paraInput(ini + 3600e3);
+};
+
+function limparAg() {
+  agEditando = null; agEscolhidos = new Set();
+  ['agTitulo','agInicio','agFim'].forEach(k => $(k).value = '');
+  $('agFonte').value = 'playlist'; $('agFonte').onchange();
+  $('agSalvar').textContent = '+ Programar'; $('agCancelar').style.display = 'none';
+}
+$('agCancelar').onclick = limparAg;
+
+function editarAg(id) {
+  const a = estado.agenda.find(x => x.id === id); if (!a) return;
+  agEditando = id; agEscolhidos = new Set(a.videos);
+  $('agTitulo').value = a.titulo; $('agInicio').value = paraInput(a.inicio); $('agFim').value = paraInput(a.fim);
+  $('agFonte').value = a.videos.length ? 'escolher' : 'playlist'; $('agFonte').onchange();
+  $('agSalvar').textContent = 'Salvar alteração'; $('agCancelar').style.display = '';
+  $('agTitulo').scrollIntoView({ behavior:'smooth', block:'center' });
+}
+
+$('agSalvar').onclick = async () => {
+  if (!$('agInicio').value || !$('agFim').value) return toast('Escolha a data e hora de início e de fim');
+  const corpo = { titulo: $('agTitulo').value, inicio: new Date($('agInicio').value).getTime(), fim: new Date($('agFim').value).getTime(),
+    videos: $('agFonte').value === 'escolher' ? [...agEscolhidos] : [] };
+  if ($('agFonte').value === 'escolher' && !corpo.videos.length) return toast('Marque pelo menos um vídeo');
+  try {
+    await api('/api/agenda' + (agEditando ? '/' + agEditando : ''), { method: agEditando ? 'PUT' : 'POST', body: JSON.stringify(corpo) });
+    toast(agEditando ? 'Agendamento alterado' : 'Live programada'); limparAg(); atualizar();
+  } catch (e) { toast(e.message); }
+};
+
+async function apagarAg(id) {
+  const a = estado.agenda.find(x => x.id === id);
+  const noAr = estado.live.ativa && estado.live.agendamento === id;
+  if (!confirm(noAr ? `“${a.titulo}” está no ar. Remover encerra a transmissão agora. Continuar?` : `Remover “${a.titulo}” da agenda?`)) return;
+  await api('/api/agenda/' + id, { method:'DELETE' }); if (agEditando === id) limparAg(); atualizar();
 }
 
 async function atualizar() { try { estado = await api('/api/estado'); desenhar(); } catch (e) {} }
@@ -216,7 +332,7 @@ async function renomear(id) { const v = estado.biblioteca.find(x => x.id === id)
 async function apagar(id) { const v = estado.biblioteca.find(x => x.id === id);
   if (confirm(`Apagar "${v.nome}" do servidor?`)) { await api('/api/videos/' + id, { method:'DELETE' }); atualizar(); } }
 
-document.querySelectorAll('section input, section select, section textarea').forEach(el => {
+document.querySelectorAll('section input:not(.ag), section select:not(.ag), section textarea').forEach(el => {
   el.addEventListener('focus', () => editando = true);
   el.addEventListener('input', () => editando = true);
 });

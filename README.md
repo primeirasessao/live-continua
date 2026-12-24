@@ -37,6 +37,7 @@ Enquanto a variável `HOSTINGER_VM_ID` não existir, o push só monta a imagem e
 - **Vinheta** opcional entre um vídeo e outro, e opção de embaralhar a ordem.
 - **Reconexão automática** em 5 segundos se o envio cair. Se o servidor reiniciar, a live é retomada sozinha.
 - **Modo teste**: grava em arquivo em vez de enviar ao YouTube. Use por poucos minutos.
+- **Agenda de lives**: programe quantas quiser, cada uma com data e hora de início e de fim, usando a playlist ou vídeos escolhidos. O servidor liga e desliga sozinho (horário de Fortaleza/Brasília). Horários que se sobrepõem são recusados. Uma live programada tem prioridade sobre a manual, e uma live programada que você encerra pelo botão não religa.
 
 ## No YouTube
 1. YouTube Studio → **Criar → Transmitir ao vivo → Streaming** (na primeira vez, a liberação pode levar até 24 h).

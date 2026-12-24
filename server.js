@@ -28,6 +28,7 @@ const F = {
   letreiro: path.join(DIR.assets, 'letreiro.txt'),
   logo: path.join(DIR.assets, 'logo.png'),
   teste: path.join(DATA, 'teste_saida.flv'),
+  agenda: path.join(DATA, 'agenda.json'),
 };
 
 // ---------- persistência ----------
@@ -51,6 +52,8 @@ let config = { ...PADRAO, ...ler(F.config, {}) };
 let biblioteca = ler(F.biblioteca, []);
 const salvarConfig = () => gravar(F.config, config);
 const salvarBiblioteca = () => gravar(F.biblioteca, biblioteca);
+let agenda = ler(F.agenda, []);   // [{ id, titulo, inicio, fim, videos: [ids] (vazio = playlist) }]
+const salvarAgenda = () => gravar(F.agenda, agenda);
 fs.writeFileSync(F.letreiro, config.letreiro || ' ');
 
 // ---------- utilidades ----------
@@ -120,6 +123,7 @@ const live = {
   proc: null, ativa: false, parando: false,
   inicio: null, fim: null, reinicios: 0,
   segundos: 0, segmentos: [], log: [],
+  agendamento: null, ids: null,
 };
 const registrar = msg => {
   const linha = new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }) + ' — ' + msg;
@@ -127,8 +131,8 @@ const registrar = msg => {
   console.log(linha);
 };
 
-function montarLista() {
-  let ids = config.playlist.filter(id => biblioteca.some(v => v.id === id && v.status === 'pronto'));
+function montarLista(lista) {
+  let ids = (lista && lista.length ? lista : config.playlist).filter(id => biblioteca.some(v => v.id === id && v.status === 'pronto'));
   if (config.embaralhar) ids = ids.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
   const vinheta = biblioteca.find(v => v.id === config.vinheta && v.status === 'pronto');
   const ordem = [];
@@ -204,26 +208,29 @@ function lancar() {
   });
 }
 
-function iniciar() {
+function iniciar(ag) {
   if (live.ativa) return { erro: 'A transmissão já está no ar.' };
   if (!config.modoTeste && !config.streamKey) return { erro: 'Informe a chave de transmissão do YouTube.' };
-  const n = montarLista();
-  if (!n) return { erro: 'Adicione pelo menos um vídeo pronto à playlist.' };
+  const ids = ag && ag.videos && ag.videos.length ? ag.videos : null;
+  const n = montarLista(ids);
+  if (!n) return { erro: ag ? `“${ag.titulo}”: nenhum vídeo pronto para tocar.` : 'Adicione pelo menos um vídeo pronto à playlist.' };
   Object.assign(live, {
     ativa: true, parando: false, inicio: Date.now(),
-    fim: config.horas > 0 ? Date.now() + config.horas * 3600e3 : null,
-    reinicios: 0, segundos: 0,
+    fim: ag ? ag.fim : (config.horas > 0 ? Date.now() + config.horas * 3600e3 : null),
+    reinicios: 0, segundos: 0, agendamento: ag ? ag.id : null, ids,
   });
-  gravar(F.sessao, { ativa: true, inicio: live.inicio, fim: live.fim });
-  registrar(`Transmissão iniciada${config.modoTeste ? ' (MODO TESTE)' : ''} — ${n} itens, ` +
-    (live.fim ? `${config.horas} h` : 'sem horário para terminar'));
+  gravar(F.sessao, { ativa: true, inicio: live.inicio, fim: live.fim, agendamento: live.agendamento, ids });
+  registrar(`Transmissão iniciada${config.modoTeste ? ' (MODO TESTE)' : ''}${ag ? ` pela agenda: “${ag.titulo}”` : ''} — ${n} itens, ` +
+    (live.fim ? `até ${quando(live.fim)}` : 'sem horário para terminar'));
   lancar();
   return { ok: true };
 }
+const quando = ms => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' });
 
 function encerrar(motivo) {
   live.parando = true;
   live.ativa = false;
+  live.agendamento = null; live.ids = null;
   if (live.proc) live.proc.kill('SIGINT');
   gravar(F.sessao, { ativa: false });
   registrar('Transmissão encerrada — ' + motivo);
@@ -234,12 +241,48 @@ function encerrar(motivo) {
 const sessao = ler(F.sessao, {});
 if (sessao.ativa && (!sessao.fim || sessao.fim > Date.now())) {
   setTimeout(() => {
-    if (montarLista()) {
-      Object.assign(live, { ativa: true, parando: false, inicio: sessao.inicio, fim: sessao.fim, reinicios: 0, segundos: 0 });
+    if (!live.ativa && montarLista(sessao.ids)) {
+      Object.assign(live, { ativa: true, parando: false, inicio: sessao.inicio, fim: sessao.fim, reinicios: 0, segundos: 0,
+        agendamento: sessao.agendamento || null, ids: sessao.ids || null });
       registrar('Servidor reiniciado — retomando a transmissão');
       lancar();
     }
   }, 3000);
+}
+
+// ---------- agenda: liga e desliga sozinha ----------
+const agendaAtual = (t = Date.now()) => agenda.find(a => a.inicio <= t && t < a.fim);
+let ultimoErroAgenda = '';
+function conferirAgenda() {
+  const ag = agendaAtual();
+  // a live da agenda foi apagada ou mudou de fim
+  if (live.ativa && live.agendamento) {
+    const minha = agenda.find(a => a.id === live.agendamento);
+    if (!minha) return encerrar('agendamento removido');
+    if (minha.fim !== live.fim) { live.fim = minha.fim; gravar(F.sessao, { ...ler(F.sessao, {}), fim: live.fim }); if (live.proc) live.proc.kill('SIGINT'); }
+    if (Date.now() >= minha.fim) return encerrar('fim do horário programado');
+  }
+  if (!ag || live.agendamento === ag.id || ag.pulada) return; // parada na mão: não religa
+  // chegou a hora de uma live programada: ela tem prioridade sobre a manual
+  if (live.ativa) { encerrar(`dando lugar à live programada “${ag.titulo}”`); return setTimeout(conferirAgenda, 4000); }
+  const r = iniciar(ag);
+  if (r.erro && r.erro !== ultimoErroAgenda) registrar('Agenda: não consegui iniciar — ' + r.erro);
+  ultimoErroAgenda = r.erro || '';
+}
+setInterval(conferirAgenda, 5000);
+setTimeout(conferirAgenda, 5000);
+
+function validarAgendamento(b, ignorar) {
+  const inicio = Number(b.inicio), fim = Number(b.fim);
+  if (!inicio || !fim) return { erro: 'Informe data e hora de início e de fim.' };
+  if (fim <= inicio) return { erro: 'O fim precisa ser depois do início.' };
+  if (fim <= Date.now()) return { erro: 'Esse horário já passou.' };
+  if (fim - inicio > 7 * 24 * 3600e3) return { erro: 'Cada live programada pode durar no máximo 7 dias.' };
+  const choque = agenda.find(a => a.id !== ignorar && a.inicio < fim && inicio < a.fim);
+  if (choque) return { erro: `Bate com “${choque.titulo}” (${quando(choque.inicio)} – ${quando(choque.fim)}).` };
+  const videos = Array.isArray(b.videos) ? b.videos.filter(id => biblioteca.some(v => v.id === id)) : [];
+  const titulo = String(b.titulo || '').trim().slice(0, 100) || 'Live programada';
+  return { inicio, fim, videos, titulo };
 }
 
 function tocandoAgora() {
@@ -274,7 +317,10 @@ app.get('/api/estado', (req, res) => res.json({
     ativa: live.ativa, inicio: live.inicio, fim: live.fim, reinicios: live.reinicios,
     noAr: live.inicio && live.ativa ? (Date.now() - live.inicio) / 1000 : 0,
     agora: tocandoAgora(), log: live.log.slice(-40), enviando: !!live.proc,
+    agendamento: live.agendamento,
   },
+  agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),
+  servidorAgora: Date.now(),
 }));
 
 app.post('/api/config', (req, res) => {
@@ -341,8 +387,47 @@ app.post('/api/logo', uploadLogo.single('logo'), (req, res) => {
 app.get('/api/logo', (req, res) => fs.existsSync(F.logo) ? res.sendFile(F.logo) : res.status(404).end());
 app.delete('/api/logo', (req, res) => { fs.rmSync(F.logo, { force: true }); res.json({ ok: true }); });
 
+app.post('/api/agenda', (req, res) => {
+  const v = validarAgendamento(req.body || {});
+  if (v.erro) return res.status(400).json(v);
+  const item = { id: crypto.randomUUID(), ...v, criadoEm: Date.now() };
+  agenda.push(item); salvarAgenda();
+  registrar(`Agendada: “${item.titulo}” de ${quando(item.inicio)} até ${quando(item.fim)}`);
+  setTimeout(conferirAgenda, 500);
+  res.json({ ok: true, item });
+});
+app.put('/api/agenda/:id', (req, res) => {
+  const item = agenda.find(a => a.id === req.params.id);
+  if (!item) return res.status(404).json({ erro: 'Agendamento não encontrado' });
+  const v = validarAgendamento({ ...item, ...req.body }, item.id);
+  if (v.erro) return res.status(400).json(v);
+  Object.assign(item, v); delete item.pulada; salvarAgenda();
+  registrar(`Agenda alterada: “${item.titulo}” de ${quando(item.inicio)} até ${quando(item.fim)}`);
+  setTimeout(conferirAgenda, 500);
+  res.json({ ok: true, item });
+});
+app.delete('/api/agenda/:id', (req, res) => {
+  const item = agenda.find(a => a.id === req.params.id);
+  if (!item) return res.status(404).json({ erro: 'Agendamento não encontrado' });
+  agenda = agenda.filter(a => a.id !== item.id); salvarAgenda();
+  registrar(`Agendamento removido: “${item.titulo}”`);
+  setTimeout(conferirAgenda, 500);
+  res.json({ ok: true });
+});
+// agendamentos que já terminaram saem da lista depois de 7 dias
+setInterval(() => {
+  const antes = agenda.length;
+  agenda = agenda.filter(a => a.fim > Date.now() - 7 * 24 * 3600e3);
+  if (agenda.length !== antes) salvarAgenda();
+}, 3600e3);
+
 app.post('/api/iniciar', (req, res) => { const r = iniciar(); res.status(r.erro ? 400 : 200).json(r); });
-app.post('/api/parar', (req, res) => res.json(live.ativa ? encerrar('parada pelo painel') : { ok: true }));
+app.post('/api/parar', (req, res) => {
+  if (!live.ativa) return res.json({ ok: true });
+  const ag = agenda.find(a => a.id === live.agendamento);
+  if (ag) { ag.pulada = true; salvarAgenda(); }
+  res.json(encerrar('parada pelo painel'));
+});
 
 app.listen(PORT, () => {
   console.log(`Painel da Live Contínua em http://localhost:${PORT}`);
