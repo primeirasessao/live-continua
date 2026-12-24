@@ -31,11 +31,11 @@ jobs:
           tags: live-teste
       - name: Conferir se a imagem sobe
         run: |
-          docker run -d --name t -p 8080:8080 live-teste
+          docker run -d --name prova -p 8080:8080 live-teste
           sleep 6
-          curl -fsS http://localhost:8080/api/estado | grep -q '"disponivel":true' || { docker logs t; exit 1; }
-          for x in inscrito membro superchat; do curl -fsS http://localhost:8080/api/alertas/previa/$x | head -c 4 | grep -q PNG || { docker logs t; exit 1; }; done
-          docker exec t ffmpeg -version | head -1
+          curl -fsS http://localhost:8080/api/estado | grep -q '"disponivel":true' || { docker logs prova; exit 1; }
+          for x in inscrito membro superchat; do curl -fsS http://localhost:8080/api/alertas/previa/$x | head -c 4 | grep -q PNG || { docker logs prova; exit 1; }; done
+          docker exec prova ffmpeg -version | head -1
       - uses: docker/build-push-action@v6
         with:
           context: .
