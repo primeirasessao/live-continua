@@ -250,7 +250,8 @@ function lancar() {
     live.reinicios++; historico.queda();
     // envio que nem começou: conta a falha e, se insistir, tenta sem os cartões de alerta
     live.falhas = live.segundos - live.base < 2 ? live.falhas + 1 : 0;
-    if (live.falhas >= 2 && live.comAlertas) { live.semAlertas = true; registrar('O envio falhou com os alertas ligados — seguindo a live sem eles'); }
+    if (live.falhas >= 2 && live.comAlertas && !/output file/i.test(erro)) { // falha de rede não é culpa dos alertas
+      live.semAlertas = true; registrar('O envio falhou com os alertas ligados — seguindo a live sem eles'); }
     registrar(`Envio caiu (código ${code}). ${erro.trim().split('\n').pop() || ''} Reconectando em 5 s…`);
     setTimeout(() => { if (live.ativa && !live.parando) lancar(); }, 5000);
   });
