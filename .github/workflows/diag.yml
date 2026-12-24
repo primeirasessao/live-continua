@@ -1,0 +1,8 @@
+name: Diagnostico
+on: { push: { branches: [diagnostico] } }
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker run --rm -v $PWD:/w -w /w node:22-alpine sh -c "apk add -q --no-cache ffmpeg font-dejavu && node diag.js"
