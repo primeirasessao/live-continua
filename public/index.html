@@ -121,6 +121,9 @@
   button.primario{color:var(--acento)}
   button.grande{height:56px;padding:0 28px;border-radius:28px;font-size:15px;display:inline-flex;align-items:center;gap:10px}
   button.perigo{color:var(--erro)}
+  button.grande.noar{background:#F0493A;color:#111;box-shadow:var(--upS),0 0 0 0 rgba(240,73,58,.5);animation:noar 2s ease-out infinite}
+  @keyframes noar{to{box-shadow:var(--upS),0 0 0 12px rgba(240,73,58,0)}}
+  @media (prefers-reduced-motion:reduce){button.grande.noar{animation:none}}
   button.mini{padding:7px 12px;font-size:13px;border-radius:16px;font-weight:600}
   label{display:block;font-size:13px;color:var(--sub);margin:16px 0 7px;font-weight:500}
   input:not([type=checkbox]),select,textarea{width:100%;border:0;outline:0;background:var(--bg);box-shadow:var(--in);border-radius:18px;padding:13px 16px;color:var(--txt)}
@@ -623,7 +626,8 @@ function desenhar() {
   $('termina').textContent = l.ativa ? (l.fim ? new Date(l.fim).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'}) : 'sem parar') : '—';
   $('agora').textContent = l.agora ? l.agora.nome : '—';
   $('agoraSub').textContent = l.agora ? `tocando agora · faltam ${dur(l.agora.faltam)} · volta ${l.agora.volta}` + (l.reinicios ? ` · ${l.reinicios} reconexões` : '') : 'tocando agora';
-  $('btnIniciar').disabled = l.ativa; $('btnParar').disabled = !l.ativa;
+  $('btnIniciar').classList.toggle('noar', !!(l.ativa && !l.semSinal)); $('btnIniciar').disabled = l.ativa && l.semSinal;
+  $('btnIniciar').title = l.ativa ? 'No ar: abrir a tela Ao vivo' : ''; $('btnParar').disabled = !l.ativa;
 
 
   desenharAgenda(); desenharYT(); desenharExtras();
@@ -813,7 +817,7 @@ $('btnSalvar').onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 
-$('btnIniciar').onclick = () => { irPara('agendar'); limparAg(); const t = Date.now();
+$('btnIniciar').onclick = () => { if ($('btnIniciar').classList.contains('noar')) return irPara('aovivo'); irPara('agendar'); limparAg(); const t = Date.now();
   $('agInicio').value = paraInput(t); $('agFim').value = paraInput(t + 3600e3);
   $('agTitulo').focus(); toast('Escolha os vídeos e clique em Programar — começa na hora'); };
 $('btnParar').onclick = async () => { if (confirm('Encerrar a transmissão agora?')) { await api('/api/parar', { method:'POST' }); atualizar(); } };
