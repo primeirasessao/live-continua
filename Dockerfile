@@ -4,7 +4,7 @@ ENV TZ=America/Fortaleza NODE_ENV=production DATA_DIR=/data
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.js youtube.js alertas.js cartoes.js ./
+COPY server.js youtube.js alertas.js cartoes.js historico.js ./
 COPY fontes ./fontes
 COPY public ./public
 COPY publico ./publico

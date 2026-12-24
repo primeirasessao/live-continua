@@ -42,13 +42,24 @@
   .selo svg{width:24px;height:24px}
   .marca b{font-family:Cinzel,serif;font-size:17px;letter-spacing:3px;font-weight:600;white-space:nowrap}
   .marca small{display:block;color:var(--sub);font-size:11px;letter-spacing:.4px;white-space:nowrap}
-  nav.menu{display:flex;flex-direction:column;gap:12px}
+  nav.menu{display:flex;flex-direction:column;gap:8px}
+  .sub{display:none;flex-direction:column;gap:4px;margin:6px 0 4px 20px}
+  .grupo.aberto .sub{display:flex}
+  nav.menu .grupo button{box-sizing:border-box;width:100%}
+  nav.menu .sub button{height:40px;font-size:13.5px;gap:12px;padding:0 14px}
+  nav.menu .sub svg.ic{width:17px;height:17px}
+  nav.menu .seta{width:16px;height:16px;margin-left:auto;transition:transform .2s}
+  .grupo.aberto .seta{transform:rotate(180deg)}
+  nav.menu .grupo.dentro>button{color:var(--txt)}
+  nav.menu .grupo.dentro>button.ativo{color:var(--acento)}
   nav.menu button{all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;height:50px;padding:0 16px;border-radius:25px;color:var(--sub);font-weight:600;font-size:14.5px;white-space:nowrap;transition:box-shadow .2s,color .2s}
   nav.menu button:hover{color:var(--txt)}
   nav.menu button.ativo{box-shadow:var(--in);color:var(--acento)}
   nav.menu .cont{margin-left:auto;font-size:12px;min-width:24px;height:24px;border-radius:12px;display:grid;place-items:center;box-shadow:var(--inS);color:var(--acento2);font-weight:700;padding:0 7px}
   .recolhido aside .marca div,.recolhido nav.menu span,.recolhido nav.menu .cont,.recolhido .pe-menu .txt{display:none}
-  .recolhido nav.menu button{justify-content:center;padding:0;width:52px;margin:0 auto}
+  .recolhido nav.menu button,.recolhido nav.menu .grupo>button{justify-content:center;padding:0;width:52px;margin:0 auto}
+  .recolhido nav.menu .seta{display:none}.recolhido .sub{margin-left:0}.recolhido nav.menu .sub button{width:42px;padding:0}
+  @media(max-height:760px){aside{overflow-y:auto;overflow-x:hidden}}
   .pe-menu{margin-top:auto;display:flex;flex-direction:column;gap:12px}
   .mini-status{border-radius:22px;padding:14px 16px;font-size:13px;display:flex;align-items:center;gap:10px;color:var(--sub)}
   .recolhido .mini-status{justify-content:center;padding:14px 0}
@@ -167,6 +178,25 @@
   @media(max-width:760px){.ag-quando{min-width:0}}
 
   .al-previa{display:block;width:100%;aspect-ratio:620/168;object-fit:contain;border-radius:20px;background:linear-gradient(135deg,#55606b,#2c3239)}
+  /* programação */
+  .pg-topo{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .pg-topo select{width:auto;margin-left:auto;padding:10px 40px 10px 16px;font-size:14px}
+  .pg-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin-top:20px}
+  .pg-dia{border-radius:18px;box-shadow:var(--upS);padding:12px 6px;text-align:center;font-size:12px;color:var(--sub)}
+  .pg-dia b{display:block;font-size:16px;color:var(--txt);font-variant-numeric:tabular-nums}
+  .pg-dia.vago{box-shadow:var(--inS)}.pg-dia.vago b{color:var(--sub2)}
+  @media(max-width:760px){.pg-semana{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .pg-graf{position:relative;margin-top:20px}
+  .pg-graf svg{display:block;width:100%;overflow:visible}
+  .pg-graf text{font:12px Inter,system-ui,sans-serif;fill:var(--sub)}
+  .pg-graf .valor{fill:var(--txt);font-weight:700}
+  .pg-graf .alvo{fill:transparent}.pg-graf g:hover .col,.pg-graf g:focus .col{opacity:.72}.pg-graf g{outline:none}
+  .pg-dica{position:absolute;pointer-events:none;background:var(--bg);box-shadow:var(--up);border-radius:16px;padding:10px 14px;font-size:13px;max-width:260px;opacity:0;transition:opacity .12s;z-index:5}
+  .pg-dica b{display:block}
+  .pg-tab{width:100%;border-collapse:collapse;font-size:14px}
+  .pg-tab th{font-size:12px;color:var(--sub);font-weight:600;text-align:right;padding:8px 10px;white-space:nowrap}
+  .pg-tab td{text-align:right;padding:12px 10px;border-top:1px solid color-mix(in srgb,var(--sub) 22%,transparent);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pg-tab th:first-child,.pg-tab td:first-child{text-align:left;white-space:normal;min-width:220px;font-weight:600}
   /* ao vivo */
   .av-grade{display:none;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:26px;align-items:start}
   .av-col{display:flex;flex-direction:column;gap:26px;min-width:0}
@@ -197,7 +227,7 @@
     aside{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:40;transform:translateX(-105%);transition:transform .25s;box-shadow:var(--up)}
     .menu-aberto aside{transform:none}
     .recolhido aside .marca div,.recolhido nav.menu span,.recolhido nav.menu .cont,.recolhido .pe-menu .txt{display:revert}
-    .recolhido nav.menu button{justify-content:flex-start;padding:0 16px;width:auto;margin:0}
+    .recolhido nav.menu button,.recolhido nav.menu .grupo>button,.recolhido nav.menu .sub button{justify-content:flex-start;padding:0 16px;width:auto;margin:0}.recolhido nav.menu .seta{display:block}.recolhido .sub{margin-left:20px}
     .so-celular{display:grid}
     .so-pc{display:none}
     .menu-aberto .veu{display:block}
@@ -211,6 +241,8 @@
   <symbol id="i-videos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
   <symbol id="i-transmissao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M8 8a5.6 5.6 0 0 0 0 8M16 8a5.6 5.6 0 0 1 0 8M5.2 5.2a9.5 9.5 0 0 0 0 13.6M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></symbol>
   <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></symbol>
+  <symbol id="i-painel" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-6M21 20H3"/></symbol>
+  <symbol id="i-seta" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
   <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
   <symbol id="i-alertas" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-registro" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></symbol>
@@ -235,11 +267,15 @@
     <nav class="menu">
       <button data-vista="inicio" class="ativo" title="Início"><svg class="ic"><use href="#i-inicio"/></svg><span>Início</span></button>
       <button data-vista="aovivo" title="Ao vivo"><svg class="ic"><use href="#i-transmissao"/></svg><span>Ao vivo</span></button>
-      <button data-vista="agenda" title="Agenda"><svg class="ic"><use href="#i-agenda"/></svg><span>Agenda</span><em class="cont" id="contAgenda" style="font-style:normal">0</em></button>
-      <button data-vista="transmissao" title="Transmissão"><svg class="ic"><use href="#i-ajustes"/></svg><span>Transmissão</span></button>
-      <button data-vista="alertas" title="Alertas"><svg class="ic"><use href="#i-alertas"/></svg><span>Alertas</span></button>
-      <button data-vista="youtube" title="YouTube"><svg class="ic"><use href="#i-youtube"/></svg><span>YouTube</span></button>
-      <button data-vista="registro" title="Registro"><svg class="ic"><use href="#i-registro"/></svg><span>Registro</span></button>
+      <div class="grupo" data-grupo="programacao">
+        <button data-vista="programacao" title="Programação"><svg class="ic"><use href="#i-painel"/></svg><span>Programação</span><svg class="ic seta"><use href="#i-seta"/></svg></button>
+        <div class="sub"><button data-vista="agendar" title="Agendar"><svg class="ic"><use href="#i-mais"/></svg><span>Agendar</span></button>
+          <button data-vista="agendados" title="Agendados"><svg class="ic"><use href="#i-agenda"/></svg><span>Agendados</span><em class="cont" id="contAgenda" style="font-style:normal">0</em></button></div>
+      </div>
+      <div class="grupo" data-grupo="config">
+        <button data-ir="transmissao" title="Configurações"><svg class="ic"><use href="#i-ajustes"/></svg><span>Configurações</span><svg class="ic seta"><use href="#i-seta"/></svg></button>
+        <div class="sub"><button data-vista="transmissao" title="Transmissão"><svg class="ic"><use href="#i-nuvem"/></svg><span>Transmissão</span></button><button data-vista="youtube" title="YouTube"><svg class="ic"><use href="#i-youtube"/></svg><span>YouTube</span></button><button data-vista="alertas" title="Alertas"><svg class="ic"><use href="#i-alertas"/></svg><span>Alertas</span></button><button data-vista="registro" title="Registro"><svg class="ic"><use href="#i-registro"/></svg><span>Registro</span></button></div>
+      </div>
     </nav>
     <div class="pe-menu">
       <div class="mini-status up"><span class="ponto" id="pontoMenu"></span><span class="txt" id="textoMenu">Fora do ar</span></div>
@@ -286,7 +322,7 @@
         <section class="cartao fundo">
           <p class="rotulo">Próximas lives</p>
           <ul id="proximasInicio"></ul>
-          <button class="mini" style="margin-top:18px" onclick="irPara('agenda')">+ Programar live</button>
+          <button class="mini" style="margin-top:18px" onclick="limparAg();irPara('agendar')">+ Agendar live</button>
         </section>
       </div>
       <div class="grade g2">
@@ -308,7 +344,7 @@
         <p class="rotulo">Nenhuma live no ar</p>
         <h2 id="avProxima">—</h2>
         <p style="color:var(--sub);margin:0 0 18px">Quando a live começar, o vídeo, o chat e a audiência aparecem aqui.</p>
-        <button class="mini" onclick="irPara('agenda')">Abrir a agenda</button>
+        <button class="mini" onclick="irPara('agendados')">Ver lives agendadas</button>
       </section>
       <div class="av-grade" id="avGrade">
         <div class="av-col">
@@ -341,8 +377,34 @@
       </div>
     </div>
 
-    <!-- ================= AGENDA ================= -->
-    <div class="vista" data-vista="agenda">
+    <!-- ================= PROGRAMAÇÃO ================= -->
+    <div class="vista" data-vista="programacao">
+      <section class="cartao">
+        <p class="rotulo">Agendamentos</p>
+        <div class="metricas" style="margin-top:0"><div class="metrica"><b id="pgQtd">—</b><small>lives agendadas</small></div><div class="metrica"><b id="pgProx">—</b><small>próxima live</small></div><div class="metrica"><b id="pgHoras">—</b><small>horas programadas</small></div><div class="metrica"><b id="pgPrep">—</b><small>vídeos em preparação</small></div></div>
+        <div class="pg-semana" id="pgSemana"></div>
+        <div style="display:flex;gap:14px;margin-top:22px;flex-wrap:wrap"><button class="mini primario" onclick="irPara('agendar')">+ Agendar live</button><button class="mini" onclick="irPara('agendados')">Ver agendados</button></div>
+      </section>
+      <section class="cartao">
+        <div class="pg-topo"><p class="rotulo" style="margin:0">Desempenho</p>
+          <select class="ag" id="pgPeriodo" aria-label="Período"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="0">Tudo</option></select>
+          <label class="check" style="margin:0"><input type="checkbox" class="ag" id="pgPrivadas"><span>Incluir lives privadas</span></label></div>
+        <div class="metricas"><div class="metrica"><b id="pgFeitas">—</b><small>lives realizadas</small></div><div class="metrica"><b id="pgNoAr">—</b><small>horas no ar</small></div><div class="metrica"><b id="pgViews">—</b><small>visualizações</small></div><div class="metrica"><b id="pgPico">—</b><small>maior pico de público</small></div><div class="metrica"><b id="pgInsc">—</b><small>inscritos nas lives</small></div><div class="metrica"><b id="pgMemb">—</b><small>membros</small></div><div class="metrica"><b id="pgSuper">—</b><small>em Super Chats</small></div></div>
+        <div class="total">A contagem começou em 24/12/2026. Inscritos incluem só quem deixa a inscrição pública.</div>
+      </section>
+      <section class="cartao">
+        <div class="pg-topo"><h2 id="pgTituloGraf" style="margin:0">Visualizações por live</h2>
+          <select class="ag" id="pgMedida" aria-label="Medida"><option value="visualizacoes">Visualizações</option><option value="pico">Pico de público</option><option value="inscritos">Novos inscritos</option></select></div>
+        <div class="pg-graf" id="pgGraf"></div>
+      </section>
+      <section class="cartao">
+        <p class="rotulo">Lives realizadas</p>
+        <div style="overflow-x:auto"><table class="pg-tab"><thead><tr><th>Live</th><th>Quando</th><th>Duração</th><th>Visualizações</th><th>Pico</th><th>Média</th><th>Curtidas</th><th>Inscritos</th><th>Super Chats</th><th>Quedas</th></tr></thead><tbody id="pgTabela"></tbody></table></div>
+      </section>
+    </div>
+
+    <!-- ================= AGENDAR ================= -->
+    <div class="vista" data-vista="agendar">
       <section class="cartao">
         <p class="rotulo">Programar uma live</p>
         <div class="ag-form">
@@ -367,14 +429,18 @@
             <input type="file" id="agMini" accept="image/*" hidden>
           </div>
         </div>
-        <div class="aviso" id="agAvisoYT" style="display:block">Conecte o canal em <b>YouTube</b>, no menu, para que título, descrição, visibilidade e miniatura sejam aplicados. Sem conexão, a live usa a chave de transmissão e as configurações padrão do YouTube Studio.</div>
+        <div class="aviso" id="agAvisoYT" style="display:block">Conecte o canal em <b>Configurações › YouTube</b> para que título, descrição, visibilidade e miniatura sejam aplicados. Sem conexão, a live usa a chave de transmissão e as configurações padrão do YouTube Studio.</div>
         <div class="ag-acoes">
           <button id="agCancelar" style="display:none">Cancelar</button>
           <button class="grande primario" id="agSalvar"><svg class="ic"><use href="#i-mais"/></svg>Programar</button>
         </div>
       </section>
+    </div>
+
+    <!-- ================= AGENDADOS ================= -->
+    <div class="vista" data-vista="agendados">
       <section class="cartao">
-        <p class="rotulo">Lives programadas</p>
+        <div class="pg-topo" style="margin-bottom:18px"><p class="rotulo" style="margin:0">Lives programadas</p><button class="mini primario" style="margin-left:auto" onclick="limparAg();irPara('agendar')">+ Agendar live</button></div>
         <ul class="ag-lista" id="agLista"></ul>
         <div class="total">O servidor liga e desliga sozinho nos horários (horário de Brasília/Fortaleza). Uma live programada tem prioridade sobre a manual; se você encerrar uma live programada pelo botão, ela não religa.</div>
       </section>
@@ -657,9 +723,10 @@ function limparAg() {
   desenharVideosAg();
   $('agSalvar').textContent = '+ Programar'; $('agCancelar').style.display = 'none';
 }
-$('agCancelar').onclick = limparAg;
+$('agCancelar').onclick = () => { limparAg(); irPara('agendados'); };
 
 function editarAg(id) {
+  irPara('agendar');
   const a = estado.agenda.find(x => x.id === id); if (!a) return;
   agEditando = id; agVideosAtuais = [...a.videos]; agPendentes = [];
   $('agTitulo').value = a.titulo; $('agInicio').value = paraInput(a.inicio); $('agFim').value = paraInput(a.fim);
@@ -686,7 +753,7 @@ $('agSalvar').onclick = async () => {
       item = (await api(`/api/agenda/${item.id}/miniatura`, { method:'POST', body: fd })).item; }
     toast(item.ytErro ? 'Programada, mas o YouTube recusou: ' + item.ytErro : (agEditando ? 'Agendamento alterado' : 'Live programada'));
     localStorage.setItem('ultimaDescricao', corpo.descricao); localStorage.setItem('ultimaVisibilidade', corpo.visibilidade);
-    limparAg(); atualizar();
+    limparAg(); irPara('agendados'); atualizar();
   } catch (e) { toast(e.message); }
   finally { $('agSalvar').disabled = false; }
 };
@@ -746,7 +813,7 @@ $('btnSalvar').onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 
-$('btnIniciar').onclick = () => { irPara('agenda'); limparAg(); const t = Date.now();
+$('btnIniciar').onclick = () => { irPara('agendar'); limparAg(); const t = Date.now();
   $('agInicio').value = paraInput(t); $('agFim').value = paraInput(t + 3600e3);
   $('agTitulo').focus(); toast('Escolha os vídeos e clique em Programar — começa na hora'); };
 $('btnParar').onclick = async () => { if (confirm('Encerrar a transmissão agora?')) { await api('/api/parar', { method:'POST' }); atualizar(); } };
@@ -762,17 +829,28 @@ $('arqLogo').onchange = async e => { const fd = new FormData(); fd.append('logo'
   try { await api('/api/logo', { method:'POST', body: fd }); toast('Logo atualizada'); atualizar(); } catch (er) { toast(er.message); } e.target.value=''; };
 $('btnTirarLogo').onclick = async () => { await api('/api/logo', { method:'DELETE' }); toast('Logo removida'); atualizar(); };
 // ---------- navegação, tema e menu ----------
-const TITULOS = { inicio:'Início', aovivo:'Ao vivo', agenda:'Agenda de lives', transmissao:'Transmissão', alertas:'Alertas na live', youtube:'YouTube', registro:'Registro' };
+const TITULOS = { inicio:'Início', aovivo:'Ao vivo', programacao:'Programação', agendar:'Agendar live', agendados:'Lives agendadas', transmissao:'Transmissão', alertas:'Alertas na live', youtube:'YouTube', registro:'Registro' };
+const GRUPOS = { programacao: ['programacao', 'agendar', 'agendados'], config: ['transmissao', 'youtube', 'alertas', 'registro'] };
+const abrirGrupo = g => document.querySelectorAll('.grupo').forEach(e => e.classList.toggle('aberto', e.dataset.grupo === g));
 function irPara(v) {
+  if (v === 'agenda') v = 'agendados';
   if (!TITULOS[v]) v = 'inicio';
   document.querySelectorAll('nav.menu button').forEach(b => b.classList.toggle('ativo', b.dataset.vista === v));
   document.querySelectorAll('.vista').forEach(s => s.classList.toggle('ativa', s.dataset.vista === v));
   $('tituloVista').textContent = TITULOS[v];
+  const g = Object.keys(GRUPOS).find(k => GRUPOS[k].includes(v)); abrirGrupo(g);
+  document.querySelectorAll('.grupo').forEach(e => e.classList.toggle('dentro', e.dataset.grupo === g));
+  if (v === 'programacao') carregarDesempenho();
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
   abrirMenu(false); window.scrollTo({ top: 0 });
-  if (typeof estado !== 'undefined' && estado) desenharAoVivo();
+  if (estado) desenharAoVivo();
 }
-document.querySelectorAll('nav.menu button').forEach(b => b.onclick = () => irPara(b.dataset.vista));
+document.querySelectorAll('nav.menu button').forEach(b => b.onclick = () => {
+  const g = b.closest('.grupo'), titulo = g && b.parentElement === g;
+  // no título do grupo: abre na primeira vez; se já estava nele, recolhe ou expande
+  if (titulo && g.classList.contains('dentro') && (!b.dataset.vista || b.classList.contains('ativo'))) return g.classList.toggle('aberto');
+  irPara(b.dataset.vista || b.dataset.ir);
+});
 function abrirMenu(sim) { document.documentElement.classList.toggle('menu-aberto', !!sim); }
 function aplicarTema() { const t = document.documentElement.dataset.tema;
   $('iconeTema').innerHTML = `<use href="#i-${t === 'escuro' ? 'lua' : 'sol'}"/>`; }
@@ -785,7 +863,6 @@ if (document.documentElement.classList.contains('recolhido')) $('iconeRecolher')
 aplicarTema();
 { const h = new Date().getHours(); const ola = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
   $('saudacao').textContent = `${ola}, em Cristo · ${new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })}`; }
-irPara(location.hash.slice(1) || 'inicio');
 
 // ---------- alertas ----------
 const carregarPrevias = () => document.querySelectorAll('[data-previa]').forEach(i => { i.src = `/api/alertas/previa/${i.dataset.previa}?v=${Date.now()}`; });
@@ -795,6 +872,55 @@ $('alPosicao').onchange = () => salvarAlertas({ posicao: $('alPosicao').value })
 document.querySelectorAll('[data-teste]').forEach(b => b.onclick = async () => {
   try { await api('/api/alertas/teste/' + b.dataset.teste, { method:'POST' }); toast('Teste enviado — aparece na live em alguns segundos'); } catch (e) { toast(e.message); } });
 carregarPrevias();
+// ---------- programação: agendamentos e desempenho ----------
+let desempenho = [], pgCarregadoEm = 0;
+async function carregarDesempenho() { pgCarregadoEm = Date.now(); try { desempenho = await api('/api/desempenho'); if (estado) desenharProgramacao(true); } catch {} }
+const horasTxt = ms => { const m = Math.round(ms / 60e3); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + String(m % 60).padStart(2, '0') : ''); };
+const nBR = v => (v || 0).toLocaleString('pt-BR');
+const dinheiro = v => Object.entries(v).map(([m, x]) => { try { return x.toLocaleString('pt-BR', { style:'currency', currency:m }); } catch { return x.toFixed(2) + ' ' + m; } }).join(' + ');
+const somaValores = l => l.reduce((t, x) => { for (const m in x.valores) t[m] = (t[m] || 0) + x.valores[m]; return t; }, {});
+$('pgPeriodo').onchange = $('pgPrivadas').onchange = $('pgMedida').onchange = () => desenharProgramacao(true);
+window.addEventListener('resize', () => { if (estado) desenharProgramacao(true); });
+function desenharProgramacao(tudo) {
+  if (!document.querySelector('.vista[data-vista="programacao"]').classList.contains('ativa')) return;
+  const agora = Date.now(), fut = estado.agenda.filter(a => a.fim > agora), prox = fut.find(a => a.inicio > agora);
+  $('pgQtd').textContent = fut.length; $('pgProx').textContent = prox ? dataHora(prox.inicio) : '—';
+  $('pgHoras').textContent = fut.length ? horasTxt(fut.reduce((t, a) => t + a.fim - Math.max(agora, a.inicio), 0)) : '—';
+  $('pgPrep').textContent = estado.biblioteca.filter(v => v.status !== 'pronto' && v.status !== 'erro').length;
+  $('pgSemana').innerHTML = [...Array(7)].map((_, i) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + i); const a = d.getTime(), f = new Date(d); f.setDate(f.getDate() + 1);
+    const ms = fut.reduce((t, x) => t + Math.max(0, Math.min(x.fim, f) - Math.max(x.inicio, a)), 0);
+    return `<div class="pg-dia ${ms ? '' : 'vago'}">${i ? d.toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit' }) : 'hoje'}<b>${ms ? horasTxt(ms) : '—'}</b>${ms ? 'de live' : 'livre'}</div>`; }).join('');
+  if (agora - pgCarregadoEm > 60e3) carregarDesempenho();
+  if (!tudo) return;
+  const dias = Number($('pgPeriodo').value), l = desempenho.filter(x => (!dias || x.inicio > agora - dias * 86400e3) && ($('pgPrivadas').checked || x.visibilidade !== 'private'));
+  const soma = k => l.reduce((t, x) => t + x[k], 0);
+  $('pgFeitas').textContent = l.length; $('pgNoAr').textContent = l.length ? horasTxt(l.reduce((t, x) => t + x.fim - x.inicio, 0)) : '—';
+  $('pgViews').textContent = nBR(soma('visualizacoes')); $('pgPico').textContent = nBR(Math.max(0, ...l.map(x => x.pico)));
+  $('pgInsc').textContent = nBR(soma('inscritos')); $('pgMemb').textContent = nBR(soma('membros')); $('pgSuper').textContent = dinheiro(somaValores(l)) || 'R$ 0,00';
+  $('pgTabela').innerHTML = l.slice().reverse().map(x => `<tr><td>${esc(x.titulo)}${x.noAr ? ' <span class="tag noar">no ar</span>' : ''}${x.visibilidade === 'private' ? ' <span class="tag">privada</span>' : ''}</td><td>${dataHora(x.inicio)}</td><td>${horasTxt(x.fim - x.inicio)}</td><td>${nBR(x.visualizacoes)}</td><td>${nBR(x.pico)}</td><td>${nBR(x.media)}</td><td>${nBR(x.curtidas)}</td><td>${nBR(x.inscritos)}</td><td>${dinheiro(x.valores) || '—'}</td><td>${x.quedas}</td></tr>`).join('')
+    || '<tr><td colspan="10" style="font-weight:400;color:var(--sub)">Nenhuma live neste período. As próximas aparecem aqui assim que começarem.</td></tr>';
+  desenharGrafico(l.slice(-14));
+}
+function desenharGrafico(l) {
+  const k = $('pgMedida').value, nome = $('pgMedida').selectedOptions[0].textContent, alvo = $('pgGraf');
+  $('pgTituloGraf').textContent = nome + ' por live' + (l.length === 14 ? ' · últimas 14' : '');
+  if (!l.some(x => x[k])) { alvo.innerHTML = '<div class="vazio">O gráfico aparece quando houver números para mostrar.</div>'; return; }
+  const W = alvo.clientWidth, H = 240, E = 44, B = 28, T = 22, max = Math.max(...l.map(x => x[k]));
+  const p10 = 10 ** Math.floor(Math.log10(max)), passo = Math.max(1, [0.25, 0.5, 1, 2, 5].map(x => x * p10).find(x => max / x <= 4) || p10 * 5), topo = Math.ceil(max / passo) * passo;
+  const y = v => T + (H - T - B) * (1 - v / topo), f = (W - E) / l.length, larg = Math.min(24, f * .6), campeao = l.findIndex(x => x[k] === max);
+  let g = ''; for (let v = 0; v <= topo + 1e-9; v += passo) g += `<line x1="${E}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--sub)" stroke-opacity="${v ? .16 : .4}"/><text x="${E - 8}" y="${y(v) + 4}" text-anchor="end">${nBR(v)}</text>`;
+  const cada = Math.ceil(l.length * 46 / (W - E));
+  l.forEach((x, i) => { const cx = E + f * i + f / 2, h = y(0) - y(x[k]), r = Math.min(4, h), a = cx - larg / 2, b = cx + larg / 2, t = y(x[k]);
+    g += `<g tabindex="0" data-i="${i}" role="img" aria-label="${esc(x.titulo)}: ${nBR(x[k])}">${h > 0 ? `<path class="col" fill="var(--acento)" d="M${a} ${y(0)}V${t + r}Q${a} ${t} ${a + r} ${t}H${b - r}Q${b} ${t} ${b} ${t + r}V${y(0)}Z"/>` : ''}
+      ${i === campeao || i === l.length - 1 ? `<text class="valor" x="${cx}" y="${t - 7}" text-anchor="middle">${nBR(x[k])}</text>` : ''}
+      ${i % cada ? '' : `<text x="${cx}" y="${H - 8}" text-anchor="middle">${new Date(x.inicio).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })}</text>`}<rect class="alvo" x="${cx - f / 2}" y="0" width="${f}" height="${H}"/></g>`; });
+  alvo.innerHTML = `<svg viewBox="0 0 ${W} ${H}" height="${H}">${g}</svg><div class="pg-dica"></div>`;
+  const dica = alvo.querySelector('.pg-dica');
+  alvo.querySelectorAll('g').forEach(e => { const x = l[e.dataset.i], ver = () => { dica.innerHTML = `<b>${nBR(x[k])} ${nome.toLowerCase()}</b>${esc(x.titulo)}<br><span style="color:var(--sub)">${dataHora(x.inicio)} · ${horasTxt(x.fim - x.inicio)}</span>`;
+      const cx = E + f * e.dataset.i + f / 2; dica.style.left = Math.max(0, Math.min(W - dica.offsetWidth, cx - dica.offsetWidth / 2)) + 'px'; dica.style.top = Math.max(-10, y(x[k]) - dica.offsetHeight - 26) + 'px'; dica.style.opacity = 1; };
+    e.onmouseenter = e.onfocus = ver; e.onmouseleave = e.onblur = () => { dica.style.opacity = 0; }; });
+}
+
 // ---------- ao vivo: vídeo, chat e audiência ----------
 const listaAlertas = (l, n) => l.slice(0, n).map(u => `<li><span class="nome">${esc(u.nome)}<br><small style="color:var(--sub)">${{ inscrito:'novo inscrito', membro:'membro', superchat:'Super Chat' }[u.tipo]} · ${dataHora(u.em)}</small></span>${u.valor ? `<span class="tag proxima">${esc(u.valor)}</span>` : ''}</li>`).join('')
   || '<div class="vazio">Nenhum alerta ainda.</div>';
@@ -834,15 +960,15 @@ function desenharAlertas() {
   if (document.activeElement !== $('alPosicao')) $('alPosicao').value = c.alertas.posicao;
   document.querySelectorAll('[data-teste]').forEach(b => { b.disabled = !a.noVideo; });
   const aviso = !a.disponivel ? 'Os alertas não carregaram neste servidor. A live funciona normalmente sem eles.'
-    : c.modo === 'economico' ? 'O modo Econômico não permite desenhar sobre o vídeo. Para usar os alertas, troque para Completo em Transmissão.'
-    : !y.conectado ? 'Conecte o canal em YouTube, no menu, para receber inscritos, membros e Super Chats.'
-    : c.modoTeste ? 'O Modo teste está ligado em Transmissão: só os alertas de teste aparecem.' : '';
+    : c.modo === 'economico' ? 'No modo Econômico os alertas são contados e listados aqui, mas não aparecem no vídeo. Para mostrá-los, troque para Completo em Configurações › Transmissão.'
+    : !y.conectado ? 'Conecte o canal em Configurações › YouTube para receber inscritos, membros e Super Chats.'
+    : c.modoTeste ? 'O Modo teste está ligado em Configurações › Transmissão: só os alertas de teste aparecem.' : '';
   $('alAviso').textContent = aviso; $('alAviso').style.display = aviso ? 'block' : 'none';
   $('alUltimos').innerHTML = listaAlertas(a.ultimos, 8);
 }
 
 function desenharExtras() {
-  desenharAlertas(); desenharAoVivo();
+  desenharAlertas(); desenharAoVivo(); desenharProgramacao(false);
   const { live: l, agenda, biblioteca: b, config: c, youtube: y } = estado;
   const agora = Date.now();
   $('pontoMenu').className = 'ponto' + (l.ativa ? ' on' : '');
@@ -865,6 +991,7 @@ function desenharExtras() {
   $('ytTextoInicio').textContent = $('ytTexto').textContent;
   $('logInicio').textContent = l.log.length ? l.log.slice(-6).reverse().join('\n') : '—';
 }
+irPara(location.hash.slice(1) || 'inicio');
 </script>
 </body>
 </html>

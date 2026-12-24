@@ -4,7 +4,7 @@
 const fs = require('fs');
 const COTA_CHAT = 5000, CUSTO_CHAT = 5;
 
-module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoAtual, mostrar, registrar }) {
+module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoAtual, mostrar, registrar, contar }) {
   let d = {}; try { d = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch {}
   d = { dia: '', gasto: 0, live: '', chat: {}, inscritos: [], ultimos: [], ...d };
   const salvar = () => { fs.writeFileSync(arquivo + '.tmp', JSON.stringify(d)); fs.renameSync(arquivo + '.tmp', arquivo); };
@@ -16,7 +16,7 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
   function avisar(a) {
     if (!quer(a.tipo)) return;
     if (!quer('mensagem')) delete a.mensagem;
-    if (!mostrar(a)) return;
+    mostrar(a);
     d.ultimos = [{ tipo: a.tipo, nome: a.nome, valor: a.valor || '', em: Date.now() }, ...d.ultimos].slice(0, 20);
     registrar(`Alerta: ${{ inscrito: 'novo inscrito', membro: 'membro', superchat: 'Super Chat' }[a.tipo]} — ${a.nome}${a.valor ? ' · ' + a.valor : ''}`);
   }
@@ -25,8 +25,8 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
     const s = m.snippet || {}, p = m.authorDetails || {}, base = { nome: p.displayName, foto: p.profileImageUrl };
     const nivel = n => (n ? `Nível ${n}` : 'Obrigado pelo apoio ao canal!');
     switch (s.type) {
-      case 'superChatEvent': { const x = s.superChatDetails || {}; return { ...base, tipo: 'superchat', valor: x.amountDisplayString, mensagem: x.userComment, detalhe: 'Deus abençoe sua generosidade!' }; }
-      case 'superStickerEvent': { const x = s.superStickerDetails || {}; return { ...base, tipo: 'superchat', rotulo: 'SUPER STICKER', valor: x.amountDisplayString, detalhe: 'Deus abençoe sua generosidade!' }; }
+      case 'superChatEvent': { const x = s.superChatDetails || {}; return { ...base, tipo: 'superchat', valor: x.amountDisplayString, quantia: x.amountMicros / 1e6, moeda: x.currency, mensagem: x.userComment, detalhe: 'Deus abençoe sua generosidade!' }; }
+      case 'superStickerEvent': { const x = s.superStickerDetails || {}; return { ...base, tipo: 'superchat', rotulo: 'SUPER STICKER', valor: x.amountDisplayString, quantia: x.amountMicros / 1e6, moeda: x.currency, detalhe: 'Deus abençoe sua generosidade!' }; }
       case 'newSponsorEvent': { const x = s.newSponsorDetails || {}; return { ...base, tipo: 'membro', rotulo: x.isUpgrade ? 'SUBIU DE NÍVEL' : undefined, detalhe: nivel(x.memberLevelName) }; }
       case 'memberMilestoneChatEvent': { const x = s.memberMilestoneChatDetails || {}; return { ...base, tipo: 'membro', rotulo: `MEMBRO HÁ ${x.memberMonth} ${x.memberMonth === 1 ? 'MÊS' : 'MESES'}`, mensagem: x.userComment, detalhe: nivel(x.memberLevelName) }; }
       case 'membershipGiftingEvent': { const n = (s.membershipGiftingDetails || {}).giftMembershipsCount || 1; return { ...base, tipo: 'membro', rotulo: 'PRESENTEOU O CANAL', detalhe: n === 1 ? 'Deu 1 assinatura de membro' : `Deu ${n} assinaturas de membro` }; }
@@ -53,7 +53,7 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
     for (const m of r.items || []) {
       if (d.chat.vistos.includes(m.id) || Date.parse(m.snippet.publishedAt) < d.chat.desde) continue;
       const a = doChat(m); if (!a) continue;
-      d.chat.vistos.push(m.id); avisar(a);
+      d.chat.vistos.push(m.id); contar(a.tipo, 1, a.quantia, a.moeda); avisar(a);
     }
     d.chat.vistos = d.chat.vistos.slice(-500); d.chat.pagina = r.nextPageToken || ''; salvar();
     const falta = Math.min(ateZerar(), live.fim ? (live.fim - Date.now()) / 1000 : Infinity);
@@ -71,6 +71,7 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
       d.inscritos.push(s.channelId);
       if (d.base && Date.parse(it.snippet.publishedAt) >= d.chat.desde - 300e3) novos.push({ tipo: 'inscrito', nome: s.title, foto: ((s.thumbnails || {}).medium || (s.thumbnails || {}).default || {}).url, detalhe: 'Que alegria ter você aqui!' });
     }
+    if (novos.length) contar('inscrito', novos.length);
     d.base = true; d.inscritos = d.inscritos.slice(-5000); salvar();
     novos.reverse().slice(0, 5).forEach(avisar);
     if (novos.length > 5) avisar({ tipo: 'inscrito', rotulo: 'NOVOS INSCRITOS', nome: `+${novos.length - 5} pessoas`, detalhe: 'Que alegria ter vocês aqui!' });

@@ -182,6 +182,10 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
     const n = v => (v === undefined ? null : Number(v));
     return { assistindo: n((it.liveStreamingDetails || {}).concurrentViewers), curtidas: n((it.statistics || {}).likeCount), visualizacoes: n((it.statistics || {}).viewCount) };
   }
+  async function estatisticas(ids) {
+    const r = await chamar('GET', '/videos?part=statistics&maxResults=50&id=' + ids.join(','));
+    return Object.fromEntries((r.items || []).map(i => [i.id, Number((i.statistics || {}).viewCount || 0)]));
+  }
   const inscritos = () => chamar('GET', '/subscriptions?part=snippet,subscriberSnippet&myRecentSubscribers=true&maxResults=50');
 
   async function vincular(ytId) {
@@ -202,5 +206,5 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
   });
 
   return { conectado, urlAutorizacao, concluirAutorizacao, definirCredenciais, desconectar, publico,
-    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream, chatDaLive, mensagens, inscritos, audiencia };
+    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream, chatDaLive, mensagens, inscritos, audiencia, estatisticas };
 };

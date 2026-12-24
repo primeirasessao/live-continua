@@ -136,10 +136,12 @@ const registrar = msg => {
   console.log(linha);
 };
 const yt = require('./youtube')({ arquivo: path.join(DATA, 'youtube.json'), registrar });
+const historico = require('./historico')({ arquivo: path.join(DATA, 'historico.json'), yt });
 const cartoes = require('./cartoes');
 const alertas = require('./alertas')({
-  arquivo: path.join(DATA, 'alertas.json'), yt, live, config: () => config, registrar, mostrar: cartoes.mostrar,
-  transmissaoAtual: () => (live.ativa && live.proc && live.comAlertas && yt.conectado() && !config.modoTeste
+  arquivo: path.join(DATA, 'alertas.json'), yt, live, config: () => config, registrar, contar: historico.contar,
+  mostrar: a => live.comAlertas && cartoes.mostrar(a), // no modo Econômico só conta e lista, sem desenhar
+  transmissaoAtual: () => (live.ativa && live.proc && yt.conectado() && !config.modoTeste
     ? (agenda.find(a => a.id === live.agendamento) || {}).ytId : null),
 });
 
@@ -154,6 +156,7 @@ setInterval(async () => {
   audiencia.em = Date.now();
   try {
     const r = await yt.audiencia(ytId);
+    historico.audiencia(ytId, r);
     if (r && audiencia.ytId === ytId) Object.assign(audiencia, r, { pico: Math.max(audiencia.pico, r.assistindo || 0) });
   } catch (e) { console.log('Audiência: ' + e.message); }
 }, 5000);
@@ -242,7 +245,7 @@ function lancar() {
     live.proc = null;
     if (live.parando) return;
     if (live.fim && Date.now() >= live.fim - 2000) return encerrar('Tempo programado concluído');
-    live.reinicios++;
+    live.reinicios++; historico.queda();
     registrar(`Envio caiu (código ${code}). ${erro.trim().split('\n').pop() || ''} Reconectando em 5 s…`);
     setTimeout(() => { if (live.ativa && !live.parando) lancar(); }, 5000);
   });
@@ -250,7 +253,7 @@ function lancar() {
 
 function iniciar(ag, destino) {
   if (live.ativa) return { erro: 'A transmissão já está no ar.' };
-  if (!ag) return { erro: 'Programe a live na Agenda, escolhendo os vídeos dela.' };
+  if (!ag) return { erro: 'Programe a live em Programação › Agendar, escolhendo os vídeos dela.' };
   if (!config.modoTeste && !destino && !config.streamKey) return { erro: 'Informe a chave de transmissão do YouTube.' };
   const ids = ag.videos || [];
   const n = montarLista(ids);
@@ -261,6 +264,7 @@ function iniciar(ag, destino) {
     reinicios: 0, segundos: 0, agendamento: ag ? ag.id : null, ids, destino: destino || null,
   });
   gravar(F.sessao, { ativa: true, inicio: live.inicio, fim: live.fim, agendamento: live.agendamento, ids, destino: live.destino });
+  if (!config.modoTeste) historico.abrir(ag, live.inicio);
   registrar(`Transmissão iniciada${config.modoTeste ? ' (MODO TESTE)' : ''}${ag ? ` pela agenda: “${ag.titulo}”` : ''} — ${n} itens, ` +
     (live.fim ? `até ${quando(live.fim)}` : 'sem horário para terminar'));
   lancar();
@@ -271,7 +275,7 @@ const quando = ms => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/F
 function encerrar(motivo) {
   live.parando = true;
   live.ativa = false;
-  cartoes.esvaziar();
+  cartoes.esvaziar(); historico.fechar();
   const ag = agenda.find(a => a.id === live.agendamento);
   if (ag && ag.ytId && !config.modoTeste) { const id = ag.ytId; setTimeout(() => yt.concluir(id), 8000); }
   live.agendamento = null; live.ids = null; live.destino = null;
@@ -290,10 +294,14 @@ if (sessao.ativa && (!sessao.fim || sessao.fim > Date.now())) {
       Object.assign(live, { ativa: true, parando: false, inicio: sessao.inicio, fim: sessao.fim, reinicios: 0, segundos: 0,
         agendamento: sessao.agendamento || null, ids: sessao.ids || null, destino: sessao.destino || null });
       registrar('Servidor reiniciado — retomando a transmissão');
+      const ag = agenda.find(a => a.id === live.agendamento);
+      if (ag && !config.modoTeste) historico.abrir(ag, live.inicio);
       lancar();
     }
   }, 3000);
 }
+
+setTimeout(historico.fecharOrfas, 15000);
 
 // ---------- agenda: liga e desliga sozinha ----------
 const agendaAtual = (t = Date.now()) => agenda.find(a => a.inicio <= t && t < a.fim);
@@ -440,6 +448,8 @@ app.get('/api/estado', (req, res) => res.json({
   alertas: { disponivel: cartoes.disponivel, noVideo: !!(live.ativa && live.proc && live.comAlertas), ultimos: alertas.ultimos() },
   servidorAgora: Date.now(),
 }));
+
+app.get('/api/desempenho', (req, res) => res.json(historico.listar()));
 
 app.post('/api/config', (req, res) => {
   const b = req.body || {};
@@ -652,7 +662,7 @@ setInterval(() => {
   if (agenda.length !== antes) salvarAgenda();
 }, 3600e3);
 
-app.post('/api/iniciar', (req, res) => res.status(400).json({ erro: 'Use “Ao vivo agora” na Agenda e escolha os vídeos.' }));
+app.post('/api/iniciar', (req, res) => res.status(400).json({ erro: 'Use “Ao vivo agora” e escolha os vídeos.' }));
 app.post('/api/parar', (req, res) => {
   if (!live.ativa) return res.json({ ok: true });
   const ag = agenda.find(a => a.id === live.agendamento);
