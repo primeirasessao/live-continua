@@ -167,6 +167,17 @@
   @media(max-width:760px){.ag-quando{min-width:0}}
 
   .al-previa{display:block;width:100%;aspect-ratio:620/168;object-fit:contain;border-radius:20px;background:linear-gradient(135deg,#55606b,#2c3239)}
+  /* ao vivo */
+  .av-grade{display:none;grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr);gap:26px;align-items:start}
+  .av-col{display:flex;flex-direction:column;gap:26px;min-width:0}
+  .av-video{margin-top:14px;aspect-ratio:16/9;border-radius:22px;overflow:hidden;background:#000;display:grid;place-items:center;color:#d9d2c8;text-align:center;font-size:14px}
+  .av-video p{padding:20px;max-width:420px;margin:0}
+  .av-video iframe,#avChat iframe{width:100%;height:100%;border:0;display:block}
+  #avChat{height:min(620px,calc(100vh - 330px));min-height:380px;border-radius:22px;overflow:hidden;box-shadow:var(--in)}
+  .av-grade .metricas{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .av-grade .metrica{padding:14px 12px}
+  @media(max-width:560px){.av-grade .metricas{grid-template-columns:1fr 1fr}}
+  @media(max-width:1100px){.av-grade{grid-template-columns:1fr}}
   /* youtube */
   .yt-status{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:22px;box-shadow:var(--in);font-weight:600}
   .yt-ponto{width:11px;height:11px;border-radius:50%;background:var(--sub2);flex-shrink:0}
@@ -200,6 +211,7 @@
   <symbol id="i-videos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
   <symbol id="i-transmissao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M8 8a5.6 5.6 0 0 0 0 8M16 8a5.6 5.6 0 0 1 0 8M5.2 5.2a9.5 9.5 0 0 0 0 13.6M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></symbol>
   <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></symbol>
   <symbol id="i-alertas" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-registro" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
@@ -222,8 +234,9 @@
     </div>
     <nav class="menu">
       <button data-vista="inicio" class="ativo" title="Início"><svg class="ic"><use href="#i-inicio"/></svg><span>Início</span></button>
+      <button data-vista="aovivo" title="Ao vivo"><svg class="ic"><use href="#i-transmissao"/></svg><span>Ao vivo</span></button>
       <button data-vista="agenda" title="Agenda"><svg class="ic"><use href="#i-agenda"/></svg><span>Agenda</span><em class="cont" id="contAgenda" style="font-style:normal">0</em></button>
-      <button data-vista="transmissao" title="Transmissão"><svg class="ic"><use href="#i-transmissao"/></svg><span>Transmissão</span></button>
+      <button data-vista="transmissao" title="Transmissão"><svg class="ic"><use href="#i-ajustes"/></svg><span>Transmissão</span></button>
       <button data-vista="alertas" title="Alertas"><svg class="ic"><use href="#i-alertas"/></svg><span>Alertas</span></button>
       <button data-vista="youtube" title="YouTube"><svg class="ic"><use href="#i-youtube"/></svg><span>YouTube</span></button>
       <button data-vista="registro" title="Registro"><svg class="ic"><use href="#i-registro"/></svg><span>Registro</span></button>
@@ -285,6 +298,45 @@
         <section class="cartao">
           <p class="rotulo">Últimos acontecimentos</p>
           <div class="log" id="logInicio" style="max-height:180px;min-height:0">—</div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ================= AO VIVO ================= -->
+    <div class="vista" data-vista="aovivo">
+      <section class="cartao" id="avVazio">
+        <p class="rotulo">Nenhuma live no ar</p>
+        <h2 id="avProxima">—</h2>
+        <p style="color:var(--sub);margin:0 0 18px">Quando a live começar, o vídeo, o chat e a audiência aparecem aqui.</p>
+        <button class="mini" onclick="irPara('agenda')">Abrir a agenda</button>
+      </section>
+      <div class="av-grade" id="avGrade">
+        <div class="av-col">
+          <section class="cartao">
+            <p class="rotulo">No ar <span class="tag" id="avVis"></span></p>
+            <h2 id="avTitulo">—</h2>
+            <div class="av-video" id="avVideo"></div>
+            <div class="metricas">
+              <div class="metrica"><b id="avAgora">—</b><small>assistindo agora</small></div>
+              <div class="metrica"><b id="avPico">—</b><small>pico da live</small></div>
+              <div class="metrica"><b id="avCurtidas">—</b><small>curtidas</small></div>
+              <div class="metrica"><b id="avTempo">—</b><small id="avTermina">no ar</small></div>
+            </div>
+            <div class="total" id="avTocando"></div>
+          </section>
+          <section class="cartao">
+            <p class="rotulo">Últimos alertas</p>
+            <ul id="avAlertas"></ul>
+          </section>
+        </div>
+        <section class="cartao av-chat">
+          <p class="rotulo">Chat</p>
+          <div id="avChat"></div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:16px">
+            <button class="mini primario" id="avJanela">Abrir chat em janela</button>
+            <button class="mini" id="avStudio">Abrir no YouTube Studio</button>
+          </div>
+          <div class="total">Se o chat não deixar você escrever aqui, abra em janela: alguns navegadores bloqueiam o login do YouTube dentro de outros sites.</div>
         </section>
       </div>
     </div>
@@ -520,6 +572,7 @@ const mesmoDia = (a, b) => new Date(a).toDateString() === new Date(b).toDateStri
 const paraInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
 let agEditando = null, agVideosAtuais = [], agPendentes = [];
 
+const prepAg = a => a.videos.some(id => { const v = estado.biblioteca.find(x => x.id === id); return v && v.status !== 'pronto' && v.status !== 'erro'; });
 function desenharAgenda() {
   const { agenda, live: l, biblioteca: b } = estado;
   const agora = Date.now();
@@ -531,7 +584,7 @@ function desenharAgenda() {
     const noAr = l.ativa && l.agendamento === a.id;
     const passada = a.fim <= agora;
     const tag = noAr ? '<span class="tag noar">no ar</span>' : passada ? '<span class="tag feita">concluída</span>'
-      : (a.inicio <= agora ? (a.pulada ? '<span class="tag feita">encerrada por você</span>' : '<span class="tag erro">não iniciou — veja o registro</span>') : (a === prox ? '<span class="tag proxima">próxima</span>' : '<span class="tag">programada</span>'));
+      : (a.inicio <= agora ? (a.pulada ? '<span class="tag feita">encerrada por você</span>' : (prepAg(a) ? '<span class="tag proxima">preparando vídeos — já entra no ar</span>' : '<span class="tag erro">não iniciou — veja o registro</span>')) : (a === prox ? '<span class="tag proxima">próxima</span>' : '<span class="tag">programada</span>'));
     const prep = a.videos.filter(id => { const v = b.find(x => x.id === id); return v && v.status !== 'pronto'; }).length;
     const vids = a.videos.length ? `${a.videos.length} vídeo${a.videos.length > 1 ? 's' : ''}${prep ? ` (${prep} preparando)` : ''}: ` + a.videos.map(id => nomes[id] || '?').join(', ')
       : (passada ? 'vídeos já apagados do servidor' : '⚠ nenhum vídeo — edite e envie os vídeos');
@@ -709,7 +762,7 @@ $('arqLogo').onchange = async e => { const fd = new FormData(); fd.append('logo'
   try { await api('/api/logo', { method:'POST', body: fd }); toast('Logo atualizada'); atualizar(); } catch (er) { toast(er.message); } e.target.value=''; };
 $('btnTirarLogo').onclick = async () => { await api('/api/logo', { method:'DELETE' }); toast('Logo removida'); atualizar(); };
 // ---------- navegação, tema e menu ----------
-const TITULOS = { inicio:'Início', agenda:'Agenda de lives', transmissao:'Transmissão', alertas:'Alertas na live', youtube:'YouTube', registro:'Registro' };
+const TITULOS = { inicio:'Início', aovivo:'Ao vivo', agenda:'Agenda de lives', transmissao:'Transmissão', alertas:'Alertas na live', youtube:'YouTube', registro:'Registro' };
 function irPara(v) {
   if (!TITULOS[v]) v = 'inicio';
   document.querySelectorAll('nav.menu button').forEach(b => b.classList.toggle('ativo', b.dataset.vista === v));
@@ -717,6 +770,7 @@ function irPara(v) {
   $('tituloVista').textContent = TITULOS[v];
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
   abrirMenu(false); window.scrollTo({ top: 0 });
+  if (typeof estado !== 'undefined' && estado) desenharAoVivo();
 }
 document.querySelectorAll('nav.menu button').forEach(b => b.onclick = () => irPara(b.dataset.vista));
 function abrirMenu(sim) { document.documentElement.classList.toggle('menu-aberto', !!sim); }
@@ -741,6 +795,39 @@ $('alPosicao').onchange = () => salvarAlertas({ posicao: $('alPosicao').value })
 document.querySelectorAll('[data-teste]').forEach(b => b.onclick = async () => {
   try { await api('/api/alertas/teste/' + b.dataset.teste, { method:'POST' }); toast('Teste enviado — aparece na live em alguns segundos'); } catch (e) { toast(e.message); } });
 carregarPrevias();
+// ---------- ao vivo: vídeo, chat e audiência ----------
+const listaAlertas = (l, n) => l.slice(0, n).map(u => `<li><span class="nome">${esc(u.nome)}<br><small style="color:var(--sub)">${{ inscrito:'novo inscrito', membro:'membro', superchat:'Super Chat' }[u.tipo]} · ${dataHora(u.em)}</small></span>${u.valor ? `<span class="tag proxima">${esc(u.valor)}</span>` : ''}</li>`).join('')
+  || '<div class="vazio">Nenhum alerta ainda.</div>';
+let avCarregado = '';
+function desenharAoVivo() {
+  const { live: l, agenda, audiencia: au, alertas: al, config: c } = estado;
+  const ag = l.ativa ? agenda.find(a => a.id === l.agendamento) : null;
+  $('avVazio').style.display = ag ? 'none' : ''; $('avGrade').style.display = ag ? 'grid' : 'none';
+  const prox = agenda.find(a => a.fim > Date.now());
+  $('avProxima').textContent = prox ? `Próxima: ${prox.titulo} · ${dataHora(prox.inicio)}` : 'Nenhuma live programada';
+  // vídeo e chat só carregam com esta tela aberta, e só recarregam se a transmissão mudar
+  const aberta = document.querySelector('.vista[data-vista="aovivo"]').classList.contains('ativa');
+  const id = ag && !c.modoTeste ? ag.ytId || '' : '', chave = aberta && ag ? `${id}|${ag.visibilidade}` : '';
+  if (chave !== avCarregado) {
+    avCarregado = chave;
+    const quadro = (src, t) => `<iframe src="${src}" title="${t}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+    $('avVideo').innerHTML = !chave ? '' : !id ? '<p>Esta live não tem transmissão ligada ao YouTube, então não há vídeo para mostrar.</p>'
+      : ag.visibilidade === 'private' ? '<p>Live privada: o YouTube não permite mostrar o vídeo dentro de outro site. Use “Abrir no YouTube Studio”.</p>'
+      : quadro(`https://www.youtube.com/embed/${id}?autoplay=1&mute=1&playsinline=1`, 'Vídeo da live');
+    $('avChat').innerHTML = id ? quadro(`https://www.youtube.com/live_chat?v=${id}&embed_domain=${location.hostname}`, 'Chat da live') : '';
+    $('avJanela').disabled = $('avStudio').disabled = !id;
+    $('avJanela').onclick = () => window.open(`https://www.youtube.com/live_chat?is_popout=1&v=${id}`, 'chat', 'width=420,height=680');
+    $('avStudio').onclick = () => window.open(`https://studio.youtube.com/video/${id}/livestreaming`, '_blank');
+  }
+  if (!ag) return;
+  const num = v => (v === null || v === undefined ? '—' : v.toLocaleString('pt-BR'));
+  $('avTitulo').textContent = ag.titulo;
+  $('avVis').textContent = { public:'pública', unlisted:'não listada', private:'privada' }[ag.visibilidade || 'public'];
+  $('avAgora').textContent = num(au && au.assistindo); $('avPico').textContent = au && au.pico ? num(au.pico) : '—'; $('avCurtidas').textContent = num(au && au.curtidas);
+  $('avTempo').textContent = hms(l.noAr); $('avTermina').textContent = 'no ar · termina ' + (l.fim ? hora(l.fim) : '—');
+  $('avTocando').textContent = l.agora ? 'Tocando agora: ' + l.agora.nome : '';
+  $('avAlertas').innerHTML = listaAlertas(al.ultimos, 5);
+}
 function desenharAlertas() {
   const { alertas: a, config: c, youtube: y, live: l } = estado;
   document.querySelectorAll('[data-alerta]').forEach(i => { i.checked = c.alertas[i.dataset.alerta]; });
@@ -751,12 +838,11 @@ function desenharAlertas() {
     : !y.conectado ? 'Conecte o canal em YouTube, no menu, para receber inscritos, membros e Super Chats.'
     : c.modoTeste ? 'O Modo teste está ligado em Transmissão: só os alertas de teste aparecem.' : '';
   $('alAviso').textContent = aviso; $('alAviso').style.display = aviso ? 'block' : 'none';
-  $('alUltimos').innerHTML = a.ultimos.slice(0, 8).map(u => `<li><span class="nome">${esc(u.nome)}<br><small style="color:var(--sub)">${{ inscrito:'novo inscrito', membro:'membro', superchat:'Super Chat' }[u.tipo]} · ${dataHora(u.em)}</small></span>${u.valor ? `<span class="tag proxima">${esc(u.valor)}</span>` : ''}</li>`).join('')
-    || '<div class="vazio">Nenhum alerta ainda.</div>';
+  $('alUltimos').innerHTML = listaAlertas(a.ultimos, 8);
 }
 
 function desenharExtras() {
-  desenharAlertas();
+  desenharAlertas(); desenharAoVivo();
   const { live: l, agenda, biblioteca: b, config: c, youtube: y } = estado;
   const agora = Date.now();
   $('pontoMenu').className = 'ponto' + (l.ativa ? ' on' : '');

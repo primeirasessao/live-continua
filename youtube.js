@@ -175,6 +175,13 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
     return (((r.items || [])[0] || {}).snippet || {}).liveChatId || '';
   }
   const mensagens = (chatId, pagina) => chamar('GET', '/liveChat/messages?' + new URLSearchParams({ part: 'snippet,authorDetails', liveChatId: chatId, maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) }));
+  // pessoas assistindo e curtidas (1 unidade por leitura)
+  async function audiencia(ytId) {
+    const it = ((await chamar('GET', '/videos?part=liveStreamingDetails,statistics&id=' + ytId)).items || [])[0];
+    if (!it) return null;
+    const n = v => (v === undefined ? null : Number(v));
+    return { assistindo: n((it.liveStreamingDetails || {}).concurrentViewers), curtidas: n((it.statistics || {}).likeCount), visualizacoes: n((it.statistics || {}).viewCount) };
+  }
   const inscritos = () => chamar('GET', '/subscriptions?part=snippet,subscriberSnippet&myRecentSubscribers=true&maxResults=50');
 
   async function vincular(ytId) {
@@ -195,5 +202,5 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
   });
 
   return { conectado, urlAutorizacao, concluirAutorizacao, definirCredenciais, desconectar, publico,
-    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream, chatDaLive, mensagens, inscritos };
+    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream, chatDaLive, mensagens, inscritos, audiencia };
 };

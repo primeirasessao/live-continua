@@ -143,6 +143,21 @@ const alertas = require('./alertas')({
     ? (agenda.find(a => a.id === live.agendamento) || {}).ytId : null),
 });
 
+// audiência da live no ar, lida uma vez por minuto
+let audiencia = null; // { ytId, assistindo, pico, curtidas, visualizacoes, em }
+setInterval(async () => {
+  if (!live.ativa || !live.agendamento || !yt.conectado() || config.modoTeste) return;
+  const ytId = (agenda.find(a => a.id === live.agendamento) || {}).ytId;
+  if (!ytId) return;
+  if (!audiencia || audiencia.ytId !== ytId) audiencia = { ytId, pico: 0, em: 0 };
+  if (Date.now() - audiencia.em < 60e3) return;
+  audiencia.em = Date.now();
+  try {
+    const r = await yt.audiencia(ytId);
+    if (r && audiencia.ytId === ytId) Object.assign(audiencia, r, { pico: Math.max(audiencia.pico, r.assistindo || 0) });
+  } catch (e) { console.log('Audiência: ' + e.message); }
+}, 5000);
+
 function montarLista(lista) {
   let ids = (lista || []).filter(id => biblioteca.some(v => v.id === id && v.status === 'pronto'));
   if (config.embaralhar) ids = ids.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
@@ -296,6 +311,14 @@ function conferirAgenda() {
   // chegou a hora de uma live programada: ela tem prioridade sobre a manual
   if (live.ativa) { encerrar(`dando lugar à live programada “${ag.titulo}”`); return setTimeout(conferirAgenda, 4000); }
   if (iniciando) return;
+  // só entra no ar com todos os vídeos desta live prontos: a lista é montada uma vez, quando ela começa
+  const dela = biblioteca.filter(v => (ag.videos || []).includes(v.id));
+  const faltam = dela.filter(v => v.status !== 'pronto' && v.status !== 'erro').length;
+  if (faltam || !dela.some(v => v.status === 'pronto')) {
+    const aviso = faltam ? `aguardando a preparação dos vídeos de “${ag.titulo}”` : `“${ag.titulo}” está no horário, mas não tem vídeo pronto`;
+    if (aviso !== ultimoErroAgenda) registrar('Agenda: ' + aviso);
+    ultimoErroAgenda = aviso; return;
+  }
   iniciando = true;
   iniciarAgendada(ag).finally(() => { iniciando = false; });
 }
@@ -413,6 +436,7 @@ app.get('/api/estado', (req, res) => res.json({
   },
   agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),
   youtube: yt.publico(),
+  audiencia: live.ativa && audiencia && audiencia.ytId === (agenda.find(a => a.id === live.agendamento) || {}).ytId ? audiencia : null,
   alertas: { disponivel: cartoes.disponivel, noVideo: !!(live.ativa && live.proc && live.comAlertas), ultimos: alertas.ultimos() },
   servidorAgora: Date.now(),
 }));

@@ -2,7 +2,7 @@
 // A cota da API é de 10.000 unidades/dia (zera à meia-noite do Pacífico) e cada leitura do chat custa 5,
 // então o intervalo se ajusta à duração que falta: lives curtas ficam rápidas, 24 h ficam mais espaçadas.
 const fs = require('fs');
-const COTA_CHAT = 6000, CUSTO_CHAT = 5;
+const COTA_CHAT = 5000, CUSTO_CHAT = 5;
 
 module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoAtual, mostrar, registrar }) {
   let d = {}; try { d = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch {}
