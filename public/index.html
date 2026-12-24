@@ -1,220 +1,444 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-tema="claro">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Live Contínua — Liturgia da Palavra</title>
+<title>Live Taberion — Liturgia da Palavra</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Cinzel:wght@600&display=swap">
+<script>try{document.documentElement.dataset.tema=localStorage.getItem('tema')||'claro';if(localStorage.getItem('menu')==='recolhido')document.documentElement.classList.add('recolhido')}catch{}</script>
 <style>
-  :root{--bg:#100d0a;--card:#1b1611;--linha:#33291f;--txt:#f1e9dd;--sub:#a8998a;--ouro:#d7a94b;--vermelho:#e0443a;--verde:#4fb477}
+  :root{
+    --bg:#ECE9E4; --luz:#FFFFFF; --sombra:#CBC6BE; --txt:#23201C; --sub:#6B655D; --sub2:#8E877D;
+    --acento:#D9483B; --acento2:#A8372B; --ouro:#B8862E; --verde:#2F8A5A; --erro:#C23A2E;
+    --up:9px 9px 18px var(--sombra),-9px -9px 18px var(--luz);
+    --upS:5px 5px 10px var(--sombra),-5px -5px 10px var(--luz);
+    --in:inset 5px 5px 10px var(--sombra),inset -5px -5px 10px var(--luz);
+    --inS:inset 3px 3px 6px var(--sombra),inset -3px -3px 6px var(--luz);
+    --menu:264px;
+  }
+  [data-tema="escuro"]{
+    --bg:#24211E; --luz:#2F2B27; --sombra:#181614; --txt:#F1ECE4; --sub:#ABA295; --sub2:#857C70;
+    --acento:#E8594B; --acento2:#F07A6D; --ouro:#D7A94B; --verde:#5CC08A; --erro:#FF8A80;
+  }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  header{padding:22px 28px;border-bottom:1px solid var(--linha);display:flex;align-items:center;gap:14px}
-  header h1{font-size:19px;margin:0;font-weight:650;letter-spacing:.2px}
-  header span{color:var(--sub);font-size:13px}
-  .cruz{width:34px;height:34px;border-radius:8px;background:var(--ouro);color:#1b1611;display:grid;place-items:center;font-weight:800;font-size:20px}
-  main{max-width:1180px;margin:0 auto;padding:24px;display:grid;grid-template-columns:1.15fr .85fr;gap:20px}
-  @media(max-width:900px){main{grid-template-columns:1fr}}
-  section{background:var(--card);border:1px solid var(--linha);border-radius:14px;padding:20px}
-  h2{font-size:14px;text-transform:uppercase;letter-spacing:1.2px;color:var(--ouro);margin:0 0 14px;font-weight:650}
-  .status{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:22px}
-  .badge{display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;font-weight:700;font-size:13px;letter-spacing:.8px;background:#2a231c;color:var(--sub)}
-  .badge.on{background:var(--vermelho);color:#fff}
-  .badge.on::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:pisca 1.2s infinite}
-  .badge.teste{background:#3a3220;color:var(--ouro)}
-  @keyframes pisca{50%{opacity:.25}}
-  .metrica b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
-  .metrica small{color:var(--sub);font-size:12px}
-  .acoes{margin-left:auto;display:flex;gap:10px}
-  button{font:inherit;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;font-weight:600;background:#2c241c;color:var(--txt)}
-  button:hover{filter:brightness(1.15)}
-  button.primario{background:var(--ouro);color:#1b1611}
-  button.perigo{background:var(--vermelho);color:#fff}
-  button.mini{padding:4px 9px;font-size:13px;border-radius:7px}
-  button:disabled{opacity:.4;cursor:default}
-  label{display:block;font-size:13px;color:var(--sub);margin:12px 0 5px}
-  input,select,textarea{width:100%;font:inherit;color:var(--txt);background:#120f0b;border:1px solid var(--linha);border-radius:9px;padding:9px 11px}
-  textarea{resize:vertical;min-height:60px}
-  .duas{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .check{display:flex;align-items:center;gap:9px;margin-top:12px;color:var(--txt);font-size:14px}
-  .check input{width:auto}
-  ul{list-style:none;margin:0;padding:0}
-  li{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--linha);border-radius:10px;margin-bottom:7px;background:#16120e}
-  li .nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  li .dur{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
-  li .num{color:var(--ouro);font-weight:700;width:22px;text-align:right}
-  .tag{font-size:11px;padding:2px 8px;border-radius:99px;background:#2c241c;color:var(--sub)}
-  .tag.pronto{background:#1d3326;color:var(--verde)}
-  .tag.erro{background:#3d1b18;color:#ff8a80}
-  .vazio{color:var(--sub);font-size:14px;padding:10px 0}
-  .soltar{border:2px dashed var(--linha);border-radius:12px;padding:20px;text-align:center;color:var(--sub);cursor:pointer;margin-bottom:14px}
-  .soltar.ativo{border-color:var(--ouro);color:var(--ouro)}
-  .barra{height:6px;background:#2c241c;border-radius:9px;overflow:hidden;margin-top:10px;display:none}
-  .barra i{display:block;height:100%;width:0;background:var(--ouro)}
-  .log{font:12px/1.55 ui-monospace,Menlo,monospace;color:var(--sub);max-height:220px;overflow:auto;white-space:pre-wrap}
-  .total{color:var(--sub);font-size:13px;margin-top:8px}
-  .aviso{background:#2b2214;border:1px solid #5a4523;color:#f2d79b;padding:10px 12px;border-radius:10px;font-size:13px;margin-top:12px;display:none}
-  .logo-prev{max-height:54px;margin-top:8px;border-radius:6px;background:#000;display:none}
-  .agenda{grid-column:1/-1}
-  .ag-form{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;gap:12px;align-items:end}
-  @media(max-width:900px){.ag-form{grid-template-columns:1fr 1fr}}
-  .ag-form label{margin-top:0}
-  .ag-form2{display:grid;grid-template-columns:2fr 1.2fr auto;gap:12px;margin-top:12px}
-  @media(max-width:900px){.ag-form2{grid-template-columns:1fr}}
-  .ag-form2 label:first-child{margin-top:0}
-  .ag-form2 textarea{min-height:118px}
-  .mini-prev{height:56px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#000;display:none}
-  .ag-thumb{height:54px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#000}
-  .ag-thumb.vazia{display:grid;place-items:center;color:#5c5145;font-size:11px;border:1px dashed var(--linha);background:none}
-  .yt-status{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#16120e;border:1px solid var(--linha)}
-  .yt-ponto{width:10px;height:10px;border-radius:50%;background:#5c5145}
-  .yt-ponto.on{background:var(--verde)}
-  .passos{font-size:13px;color:var(--sub);margin:10px 0 0;padding-left:18px}
-  .passos li{display:list-item;border:0;background:none;padding:2px 0;margin:0}
-  code{background:#120f0b;border:1px solid var(--linha);border-radius:6px;padding:1px 6px;font-size:12px;word-break:break-all}
-  .ag-videos{display:none;margin-top:12px;max-height:200px;overflow:auto;border:1px solid var(--linha);border-radius:10px;padding:8px 12px;background:#120f0b}
-  .ag-videos .check{margin-top:6px}
-  .ag-lista{margin-top:18px}
-  .ag-lista li{flex-wrap:wrap}
-  .ag-quando{font-variant-numeric:tabular-nums;color:var(--txt);font-weight:600;min-width:250px}
-  .ag-quando small{display:block;color:var(--sub);font-weight:400}
-  .tag.noar{background:var(--vermelho);color:#fff}
-  .tag.proxima{background:#3a3220;color:var(--ouro)}
-  .tag.feita{background:#22201c;color:#776c5f}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+  button,input,select,textarea{font:inherit;color:inherit}
+  a{color:var(--acento2)}
+  svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+  /* ---------- relevos ---------- */
+  .up{background:var(--bg);box-shadow:var(--up)}
+  .upS{background:var(--bg);box-shadow:var(--upS)}
+  .in{background:var(--bg);box-shadow:var(--in)}
+
+  /* ---------- estrutura: menu lateral + área inteira ---------- */
+  .app{display:grid;grid-template-columns:var(--menu) 1fr;min-height:100vh;transition:grid-template-columns .25s}
+  .recolhido .app{grid-template-columns:92px 1fr}
+  aside{position:sticky;top:0;height:100vh;padding:22px 16px;display:flex;flex-direction:column;gap:22px;overflow:hidden}
+  .marca{display:flex;align-items:center;gap:12px;padding:4px 6px;min-height:52px}
+  .selo{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;color:var(--acento)}
+  .selo svg{width:24px;height:24px}
+  .marca b{font-family:Cinzel,serif;font-size:17px;letter-spacing:3px;font-weight:600;white-space:nowrap}
+  .marca small{display:block;color:var(--sub);font-size:11px;letter-spacing:.4px;white-space:nowrap}
+  nav.menu{display:flex;flex-direction:column;gap:12px}
+  nav.menu button{all:unset;cursor:pointer;display:flex;align-items:center;gap:14px;height:50px;padding:0 16px;border-radius:25px;color:var(--sub);font-weight:600;font-size:14.5px;white-space:nowrap;transition:box-shadow .2s,color .2s}
+  nav.menu button:hover{color:var(--txt)}
+  nav.menu button.ativo{box-shadow:var(--in);color:var(--acento)}
+  nav.menu .cont{margin-left:auto;font-size:12px;min-width:24px;height:24px;border-radius:12px;display:grid;place-items:center;box-shadow:var(--inS);color:var(--acento2);font-weight:700;padding:0 7px}
+  .recolhido aside .marca div,.recolhido nav.menu span,.recolhido nav.menu .cont,.recolhido .pe-menu .txt{display:none}
+  .recolhido nav.menu button{justify-content:center;padding:0;width:52px;margin:0 auto}
+  .pe-menu{margin-top:auto;display:flex;flex-direction:column;gap:12px}
+  .mini-status{border-radius:22px;padding:14px 16px;font-size:13px;display:flex;align-items:center;gap:10px;color:var(--sub)}
+  .recolhido .mini-status{justify-content:center;padding:14px 0}
+  .ponto{width:10px;height:10px;border-radius:50%;background:var(--sub2);flex-shrink:0}
+  .ponto.on{background:var(--acento);box-shadow:0 0 0 4px color-mix(in srgb,var(--acento) 25%,transparent);animation:pisca 1.4s infinite}
+  .ponto.verde{background:var(--verde)}
+  @keyframes pisca{50%{opacity:.35}}
+  .linha-botoes{display:flex;gap:12px}
+  .recolhido .linha-botoes{flex-direction:column;align-items:center}
+  .redondo{all:unset;cursor:pointer;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;box-shadow:var(--upS);color:var(--txt)}
+  .redondo:active{box-shadow:var(--in)}
+  .tema{all:unset;cursor:pointer;width:84px;height:46px;border-radius:23px;box-shadow:var(--in);padding:5px;display:flex;align-items:center}
+  .tema span{width:36px;height:36px;border-radius:50%;box-shadow:var(--upS);display:grid;place-items:center;color:var(--acento);transition:transform .25s}
+  [data-tema="escuro"] .tema span{transform:translateX(38px)}
+  .recolhido .tema{width:46px;padding:5px}
+  .recolhido [data-tema="escuro"] .tema span,[data-tema="escuro"].recolhido .tema span{transform:none}
+
+  main{padding:28px clamp(18px,3vw,44px) 48px;min-width:0}
+  .topo{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:28px;flex-wrap:wrap}
+  .topo h1{margin:0;font-size:clamp(24px,2.6vw,32px);line-height:1.15;font-weight:800;letter-spacing:-.6px}
+  .topo p{margin:6px 0 0;color:var(--sub);font-size:14px}
+  .acoes{display:flex;gap:14px;flex-wrap:wrap}
+  .vista{display:none;flex-direction:column;gap:26px;animation:entra .25s ease}
+  .vista.ativa{display:flex}
+  @keyframes entra{from{opacity:0;transform:translateY(6px)}}
+
+  /* ---------- cartões ---------- */
+  section.cartao{border-radius:32px;padding:26px;box-shadow:var(--up);background:var(--bg);min-width:0}
+  section.cartao.fundo{box-shadow:var(--in)}
+  .rotulo{font-size:12px;font-weight:700;letter-spacing:1.6px;color:var(--acento2);text-transform:uppercase;margin:0 0 16px;display:flex;align-items:center;gap:10px}
+  h2{margin:0 0 6px;font-size:21px;font-weight:800;letter-spacing:-.3px}
+  .grade{display:grid;gap:26px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g-hero{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+  @media(max-width:1100px){.g3{grid-template-columns:1fr 1fr}.g-hero{grid-template-columns:1fr}}
+  @media(max-width:760px){.g2,.g3{grid-template-columns:1fr}}
+
+  /* herói "no ar" */
+  .heroi{display:flex;gap:30px;align-items:center;flex-wrap:wrap}
+  .disco{position:relative;width:196px;height:196px;border-radius:50%;box-shadow:var(--in);display:grid;place-items:center;flex-shrink:0}
+  .disco svg.aro{position:absolute;inset:0;width:196px;height:196px;transform:rotate(110deg)}
+  .disco svg.aro circle{transition:stroke-dasharray .5s}
+  .disco .miolo{width:136px;height:136px;border-radius:50%;box-shadow:var(--up);display:grid;place-items:center;text-align:center}
+  .badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:1.4px;color:var(--sub)}
+  .badge.on{color:var(--acento)}
+  .badge.teste{color:var(--ouro)}
+  .badge.on::before,.badge.teste::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;animation:pisca 1.2s infinite}
+  .heroi-info{flex:1;min-width:240px;display:flex;flex-direction:column;gap:6px}
+  .heroi-info .grande{font-size:clamp(22px,2.2vw,28px);font-weight:800;letter-spacing:-.5px;line-height:1.2;overflow:hidden;text-overflow:ellipsis}
+  .metricas{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px;margin-top:22px}
+  .metrica{border-radius:22px;padding:14px 16px;box-shadow:var(--inS)}
+  .metrica b{display:block;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .metrica small{display:block;color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  /* ---------- botões e campos ---------- */
+  button{border:0;cursor:pointer;border-radius:24px;padding:12px 22px;font-weight:700;background:var(--bg);box-shadow:var(--upS);color:var(--txt);transition:box-shadow .15s,transform .1s}
+  button:active{box-shadow:var(--in)}
+  button:disabled{opacity:.45;cursor:default;box-shadow:var(--upS)}
+  button.primario{color:var(--acento)}
+  button.grande{height:56px;padding:0 28px;border-radius:28px;font-size:15px;display:inline-flex;align-items:center;gap:10px}
+  button.perigo{color:var(--erro)}
+  button.mini{padding:7px 12px;font-size:13px;border-radius:16px;font-weight:600}
+  label{display:block;font-size:13px;color:var(--sub);margin:16px 0 7px;font-weight:500}
+  input:not([type=checkbox]),select,textarea{width:100%;border:0;outline:0;background:var(--bg);box-shadow:var(--in);border-radius:18px;padding:13px 16px;color:var(--txt)}
+  input:focus-visible,select:focus-visible,textarea:focus-visible{box-shadow:var(--in),0 0 0 2px color-mix(in srgb,var(--acento) 45%,transparent)}
+  select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%),linear-gradient(135deg,var(--sub) 50%,transparent 50%);background-position:calc(100% - 22px) 52%,calc(100% - 16px) 52%;background-size:6px 6px;background-repeat:no-repeat;padding-right:40px}
+  textarea{resize:vertical;min-height:84px;line-height:1.5}
+  input::placeholder,textarea::placeholder{color:var(--sub2)}
+  [data-tema="escuro"] input[type=datetime-local]{color-scheme:dark}
+  .check{display:flex;align-items:center;gap:12px;margin-top:16px;font-size:14px;cursor:pointer}
+  .check input{appearance:none;width:44px;height:26px;border-radius:13px;box-shadow:var(--inS);position:relative;cursor:pointer;flex-shrink:0;margin:0}
+  .check input::after{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:var(--bg);box-shadow:2px 2px 4px var(--sombra),-2px -2px 4px var(--luz);transition:transform .2s,background .2s}
+  .check input:checked::after{transform:translateX(18px);background:var(--acento)}
+  .duas{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .duas label{margin-top:0}
+
+  /* ---------- listas ---------- */
+  ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+  li{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 16px;border-radius:22px;box-shadow:var(--upS);min-width:0}
+  li .nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+  li .nome small{font-weight:400}
+  li .dur{color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
+  li .num{width:34px;height:34px;border-radius:50%;box-shadow:var(--inS);display:grid;place-items:center;color:var(--acento2);font-weight:700;font-size:13px;flex-shrink:0}
   li.passada{opacity:.55}
-  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2c241c;border:1px solid var(--ouro);padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none}
-  .toast.show{opacity:1}
+  .tag{font-size:11.5px;padding:4px 10px;border-radius:12px;box-shadow:var(--inS);color:var(--sub);white-space:nowrap;font-weight:600}
+  .tag.pronto{color:var(--verde)}
+  .tag.erro{color:var(--erro)}
+  .tag.noar{color:#fff;background:var(--acento);box-shadow:none}
+  .tag.proxima{color:var(--ouro)}
+  .tag.feita{color:var(--sub2)}
+  .vazio{color:var(--sub);font-size:14px;padding:14px 4px}
+  .total{color:var(--sub);font-size:13px;margin-top:14px}
+  .soltar{border-radius:26px;box-shadow:var(--in);padding:30px 20px;text-align:center;color:var(--sub);cursor:pointer;margin-bottom:20px;transition:color .2s}
+  .soltar.ativo,.soltar:hover{color:var(--acento)}
+  .soltar svg{width:34px;height:34px;margin-bottom:6px}
+  .barra{height:8px;border-radius:4px;box-shadow:var(--inS);overflow:hidden;margin-top:14px;display:none}
+  .barra i{display:block;height:100%;width:0;background:var(--acento);border-radius:4px}
+  .log{font:12.5px/1.6 ui-monospace,Menlo,monospace;color:var(--sub);max-height:calc(100vh - 260px);min-height:200px;overflow:auto;white-space:pre-wrap;border-radius:22px;box-shadow:var(--in);padding:18px}
+  .aviso{border-radius:20px;box-shadow:var(--inS);color:var(--ouro);padding:14px 16px;font-size:13.5px;margin-top:16px;display:none}
+  .logo-prev{max-height:58px;margin-top:12px;border-radius:12px;background:#000;display:none}
+
+  /* agenda */
+  .ag-form{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:18px}
+  .ag-form2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.1fr);gap:18px;margin-top:4px}
+  @media(max-width:1100px){.ag-form{grid-template-columns:1fr 1fr}.ag-form2{grid-template-columns:1fr}}
+  @media(max-width:560px){.ag-form{grid-template-columns:1fr}}
+  .ag-form2 textarea{min-height:152px}
+  .ag-acoes{display:flex;gap:14px;justify-content:flex-end;margin-top:22px;flex-wrap:wrap}
+  .mini-prev{height:62px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#000;display:none}
+  .ag-videos{display:none;margin-top:18px;max-height:240px;overflow:auto;border-radius:22px;box-shadow:var(--in);padding:6px 18px 16px}
+  .ag-thumb{height:58px;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#000;flex-shrink:0}
+  .ag-thumb.vazia{display:grid;place-items:center;color:var(--sub2);font-size:10.5px;box-shadow:var(--inS);background:none;text-align:center;line-height:1.2}
+  .ag-quando{font-variant-numeric:tabular-nums;font-weight:700;min-width:220px}
+  .ag-quando small{display:block;color:var(--sub);font-weight:400}
+  .ag-lista li{flex-wrap:wrap}
+  @media(max-width:760px){.ag-quando{min-width:0}}
+
+  /* youtube */
+  .yt-status{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:22px;box-shadow:var(--in);font-weight:600}
+  .yt-ponto{width:11px;height:11px;border-radius:50%;background:var(--sub2);flex-shrink:0}
+  .yt-ponto.on{background:var(--verde)}
+  .passos{font-size:14px;color:var(--sub);margin:18px 0 0;padding-left:20px;display:block}
+  .passos li{display:list-item;box-shadow:none;padding:3px 0;border-radius:0}
+  code{border-radius:8px;box-shadow:var(--inS);padding:2px 8px;font-size:12.5px;word-break:break-all;color:var(--txt)}
+
+  .toast{position:fixed;bottom:26px;left:50%;transform:translate(-50%,20px);background:var(--bg);box-shadow:var(--up);padding:14px 22px;border-radius:24px;opacity:0;transition:.25s;pointer-events:none;font-weight:600;z-index:50;max-width:90vw}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* celular: menu vira gaveta */
+  .so-celular{display:none}
+  .veu{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:30;display:none}
+  @media(max-width:860px){
+    .app,.recolhido .app{grid-template-columns:1fr}
+    aside{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:40;transform:translateX(-105%);transition:transform .25s;box-shadow:var(--up)}
+    .menu-aberto aside{transform:none}
+    .recolhido aside .marca div,.recolhido nav.menu span,.recolhido nav.menu .cont,.recolhido .pe-menu .txt{display:revert}
+    .recolhido nav.menu button{justify-content:flex-start;padding:0 16px;width:auto;margin:0}
+    .so-celular{display:grid}
+    .so-pc{display:none}
+    .menu-aberto .veu{display:block}
+  }
 </style>
 </head>
 <body>
-<header>
-  <div class="cruz">✝</div>
-  <div><h1>Live Contínua</h1><span>Liturgia da Palavra de Deus · seus vídeos ao vivo, em loop</span></div>
-</header>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z"/></symbol>
+  <symbol id="i-agenda" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></symbol>
+  <symbol id="i-videos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
+  <symbol id="i-transmissao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M8 8a5.6 5.6 0 0 0 0 8M16 8a5.6 5.6 0 0 1 0 8M5.2 5.2a9.5 9.5 0 0 0 0 13.6M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></symbol>
+  <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></symbol>
+  <symbol id="i-registro" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
+  <symbol id="i-recolher" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-lua" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+  <symbol id="i-nuvem" viewBox="0 0 24 24"><path d="M7 18a4.5 4.5 0 0 1-.5-9A6 6 0 0 1 18 9.5a4 4 0 0 1-.5 8.5z"/><path d="M12 11v6M9.5 13.5 12 11l2.5 2.5"/></symbol>
+  <symbol id="i-cruz" viewBox="0 0 48 48"><path d="M24 6v36M14 16h20"/><path d="M8 40c5-3 11-3 16 0 5-3 11-3 16 0"/></symbol>
+  <symbol id="i-mais" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+</svg>
 
-<main>
-  <section class="status">
-    <span id="badge" class="badge">FORA DO AR</span>
-    <div class="metrica"><b id="noAr">—</b><small>no ar há</small></div>
-    <div class="metrica"><b id="termina">—</b><small>termina</small></div>
-    <div class="metrica" style="min-width:220px;max-width:360px"><b id="agora" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">—</b><small id="agoraSub">tocando agora</small></div>
-    <div class="metrica"><b id="proxima" style="font-size:16px">—</b><small id="proximaSub">próxima live programada</small></div>
-    <div class="acoes">
-      <button id="btnIniciar" class="primario">▶ Entrar ao vivo</button>
-      <button id="btnParar" class="perigo" disabled>■ Encerrar</button>
+<div class="app">
+  <div class="veu" onclick="abrirMenu(false)"></div>
+  <aside>
+    <div class="marca">
+      <span class="selo up"><svg class="ic" style="stroke-width:2.4"><use href="#i-cruz"/></svg></span>
+      <div><b>TABERION</b><small>Live · Liturgia da Palavra</small></div>
     </div>
-  </section>
+    <nav class="menu">
+      <button data-vista="inicio" class="ativo" title="Início"><svg class="ic"><use href="#i-inicio"/></svg><span>Início</span></button>
+      <button data-vista="agenda" title="Agenda"><svg class="ic"><use href="#i-agenda"/></svg><span>Agenda</span><em class="cont" id="contAgenda" style="font-style:normal">0</em></button>
+      <button data-vista="videos" title="Vídeos"><svg class="ic"><use href="#i-videos"/></svg><span>Vídeos</span><em class="cont" id="contVideos" style="font-style:normal">0</em></button>
+      <button data-vista="transmissao" title="Transmissão"><svg class="ic"><use href="#i-transmissao"/></svg><span>Transmissão</span></button>
+      <button data-vista="youtube" title="YouTube"><svg class="ic"><use href="#i-youtube"/></svg><span>YouTube</span></button>
+      <button data-vista="registro" title="Registro"><svg class="ic"><use href="#i-registro"/></svg><span>Registro</span></button>
+    </nav>
+    <div class="pe-menu">
+      <div class="mini-status up"><span class="ponto" id="pontoMenu"></span><span class="txt" id="textoMenu">Fora do ar</span></div>
+      <div class="linha-botoes">
+        <button class="tema" id="btnTema" aria-label="Alternar tema claro ou escuro"><span><svg class="ic" id="iconeTema" style="width:18px;height:18px"><use href="#i-sol"/></svg></span></button>
+        <button class="redondo so-pc" id="btnRecolher" aria-label="Recolher menu"><svg class="ic" id="iconeRecolher"><use href="#i-recolher"/></svg></button>
+      </div>
+    </div>
+  </aside>
 
-  <section class="agenda">
-    <h2>Agenda de lives</h2>
-    <div class="ag-form">
-      <div><label>Título da live no YouTube</label><input class="ag" id="agTitulo" maxlength="100" placeholder="Ex.: Evangelho do dia — Lc 2,1-14 | Liturgia da Palavra"></div>
-      <div><label>Começa</label><input class="ag" id="agInicio" type="datetime-local"></div>
-      <div><label>Termina</label><input class="ag" id="agFim" type="datetime-local"></div>
-      <div><label>Vídeos</label>
-        <select class="ag" id="agFonte"><option value="playlist">A playlist da transmissão</option><option value="escolher">Escolher vídeos…</option></select></div>
+  <main>
+    <div class="topo">
+      <div style="display:flex;align-items:center;gap:16px">
+        <button class="redondo so-celular" onclick="abrirMenu(true)" aria-label="Abrir menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+        <div><h1 id="tituloVista">Início</h1><p id="saudacao"></p></div>
+      </div>
+      <div class="acoes">
+        <button id="btnIniciar" class="grande primario"><svg class="ic"><use href="#i-play"/></svg>Entrar ao vivo</button>
+        <button id="btnParar" class="grande perigo" disabled><svg class="ic"><use href="#i-stop"/></svg>Encerrar</button>
+      </div>
     </div>
-    <div class="ag-form2">
-      <div><label>Descrição no YouTube</label><textarea class="ag" id="agDescricao" maxlength="5000" placeholder="Texto que aparece abaixo da live, com links e hashtags"></textarea></div>
-      <div><label>Visibilidade</label>
-        <select class="ag" id="agVisibilidade"><option value="public">Pública</option><option value="unlisted">Não listada (só com o link)</option><option value="private">Privada</option></select>
-        <label>Miniatura (16:9, JPG ou PNG)</label>
-        <div style="display:flex;gap:10px;align-items:center">
-          <button class="mini" id="agEscolherMini" type="button">Escolher imagem</button>
-          <img id="agMiniPrev" class="mini-prev" alt="">
+
+    <!-- ================= INÍCIO ================= -->
+    <div class="vista ativa" data-vista="inicio">
+      <div class="grade g-hero">
+        <section class="cartao">
+          <p class="rotulo">Transmissão</p>
+          <div class="heroi">
+            <div class="disco">
+              <svg class="aro" viewBox="0 0 196 196" aria-hidden="true"><circle id="aro" cx="98" cy="98" r="88" fill="none" stroke="var(--acento)" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 600"/></svg>
+              <div class="miolo"><div><span id="badge" class="badge">FORA DO AR</span><div id="noAr" style="font-size:20px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums">—</div><small style="color:var(--sub)">no ar há</small></div></div>
+            </div>
+            <div class="heroi-info">
+              <small style="color:var(--sub);font-weight:600" id="agoraSub">tocando agora</small>
+              <div class="grande" id="agora">—</div>
+              <div class="metricas">
+                <div class="metrica"><b id="termina">—</b><small>termina</small></div>
+                <div class="metrica"><b id="proxima">—</b><small id="proximaSub">próxima live</small></div>
+                <div class="metrica"><b id="resumoVideos">—</b><small>na playlist</small></div>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="cartao fundo">
+          <p class="rotulo">Próximas lives</p>
+          <ul id="proximasInicio"></ul>
+          <button class="mini" style="margin-top:18px" onclick="irPara('agenda')">+ Programar live</button>
+        </section>
+      </div>
+      <div class="grade g2">
+        <section class="cartao">
+          <p class="rotulo">YouTube</p>
+          <div class="yt-status"><span class="yt-ponto" id="ytPontoInicio"></span><span id="ytTextoInicio">Não conectado</span></div>
+          <button class="mini" style="margin-top:18px" onclick="irPara('youtube')">Gerenciar conexão</button>
+        </section>
+        <section class="cartao">
+          <p class="rotulo">Últimos acontecimentos</p>
+          <div class="log" id="logInicio" style="max-height:180px;min-height:0">—</div>
+        </section>
+      </div>
+    </div>
+
+    <!-- ================= AGENDA ================= -->
+    <div class="vista" data-vista="agenda">
+      <section class="cartao">
+        <p class="rotulo">Programar uma live</p>
+        <div class="ag-form">
+          <div><label>Título da live no YouTube</label><input class="ag" id="agTitulo" maxlength="100" placeholder="Ex.: Evangelho do dia — Lc 2,1-14 | Liturgia da Palavra"></div>
+          <div><label>Começa</label><input class="ag" id="agInicio" type="datetime-local"></div>
+          <div><label>Termina</label><input class="ag" id="agFim" type="datetime-local"></div>
+          <div><label>Vídeos</label>
+            <select class="ag" id="agFonte"><option value="playlist">A playlist da transmissão</option><option value="escolher">Escolher vídeos…</option></select></div>
         </div>
-        <input type="file" id="agMini" accept="image/*" hidden>
+        <div class="ag-videos" id="agVideos"></div>
+        <div class="ag-form2">
+          <div><label>Descrição no YouTube</label><textarea class="ag" id="agDescricao" maxlength="5000" placeholder="Texto que aparece abaixo da live, com links e hashtags"></textarea></div>
+          <div><label>Visibilidade</label>
+            <select class="ag" id="agVisibilidade"><option value="public">Pública</option><option value="unlisted">Não listada (só com o link)</option><option value="private">Privada</option></select>
+            <label>Miniatura (16:9, JPG ou PNG)</label>
+            <div style="display:flex;gap:14px;align-items:center">
+              <button class="mini" id="agEscolherMini" type="button">Escolher imagem</button>
+              <img id="agMiniPrev" class="mini-prev" alt="">
+            </div>
+            <input type="file" id="agMini" accept="image/*" hidden>
+          </div>
+        </div>
+        <div class="aviso" id="agAvisoYT" style="display:block">Conecte o canal em <b>YouTube</b>, no menu, para que título, descrição, visibilidade e miniatura sejam aplicados. Sem conexão, a live usa a chave de transmissão e as configurações padrão do YouTube Studio.</div>
+        <div class="ag-acoes">
+          <button id="agCancelar" style="display:none">Cancelar</button>
+          <button class="grande primario" id="agSalvar"><svg class="ic"><use href="#i-mais"/></svg>Programar</button>
+        </div>
+      </section>
+      <section class="cartao">
+        <p class="rotulo">Lives programadas</p>
+        <ul class="ag-lista" id="agLista"></ul>
+        <div class="total">O servidor liga e desliga sozinho nos horários (horário de Brasília/Fortaleza). Uma live programada tem prioridade sobre a manual; se você encerrar uma live programada pelo botão, ela não religa.</div>
+      </section>
+    </div>
+
+    <!-- ================= VÍDEOS ================= -->
+    <div class="vista" data-vista="videos">
+      <div class="grade g2">
+        <section class="cartao">
+          <p class="rotulo">Playlist da transmissão</p>
+          <ul id="playlist"></ul>
+          <div class="total" id="totalPlaylist"></div>
+        </section>
+        <section class="cartao">
+          <p class="rotulo">Biblioteca</p>
+          <div class="soltar" id="soltar"><svg class="ic"><use href="#i-nuvem"/></svg><br><b>Arraste os MP4 aqui</b> ou clique para escolher<br><small>Cada vídeo é padronizado em 1080p antes de ir para a live · até 8 GB por envio</small>
+            <div class="barra" id="barra"><i></i></div>
+          </div>
+          <input type="file" id="arquivos" accept="video/*" multiple hidden>
+          <ul id="biblioteca"></ul>
+        </section>
       </div>
-      <div style="display:flex;gap:8px;align-self:end">
-        <button class="primario" id="agSalvar">+ Programar</button>
-        <button id="agCancelar" style="display:none">Cancelar</button>
+    </div>
+
+    <!-- ================= TRANSMISSÃO ================= -->
+    <div class="vista" data-vista="transmissao">
+      <div class="grade g3">
+        <section class="cartao">
+          <p class="rotulo">Destino das lives manuais</p>
+          <label>Servidor (URL RTMP)</label>
+          <input id="rtmpUrl">
+          <label>Chave de transmissão <span id="chaveInfo"></span></label>
+          <input id="streamKey" type="password" autocomplete="off" placeholder="Cole aqui a chave do YouTube Studio">
+          <label class="check"><input type="checkbox" id="modoTeste"><span>Modo teste (grava em arquivo no servidor, não envia ao YouTube)</span></label>
+        </section>
+        <section class="cartao">
+          <p class="rotulo">Imagem e som</p>
+          <div class="duas">
+            <div><label>Duração (live manual)</label>
+              <select id="horas">
+                <option value="0">Sem parar (24/7)</option><option value="1">1 hora</option><option value="3">3 horas</option>
+                <option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option>
+                <option value="48">48 horas</option><option value="168">7 dias</option>
+              </select></div>
+            <div><label>Qualidade</label>
+              <select id="qualidade"><option value="720p">720p (leve)</option><option value="1080p">1080p (pede mais CPU)</option></select></div>
+          </div>
+          <label>Modo</label>
+          <select id="modo">
+            <option value="completo">Completo — logo e letreiro por cima</option>
+            <option value="economico">Econômico — só os vídeos, quase sem CPU</option>
+          </select>
+          <label>Vinheta entre os vídeos</label>
+          <select id="vinheta"></select>
+          <label class="check"><input type="checkbox" id="embaralhar"><span>Embaralhar a ordem a cada início</span></label>
+        </section>
+        <section class="cartao">
+          <p class="rotulo">Na tela</p>
+          <label>Letreiro passando embaixo (muda no ar)</label>
+          <textarea id="letreiro" placeholder="Ex.: Inscreva-se no canal  ✝  Novo Evangelho todos os dias às 5h"></textarea>
+          <label class="check"><input type="checkbox" id="usarLogo"><span>Mostrar logo no canto superior direito</span></label>
+          <div style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap">
+            <button class="mini" id="btnLogo">Enviar logo (PNG)</button>
+            <button class="mini" id="btnTirarLogo">Remover logo</button>
+          </div>
+          <input type="file" id="arqLogo" accept="image/*" hidden>
+          <img id="logoPrev" class="logo-prev" alt="logo">
+        </section>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:16px;align-items:center;flex-wrap:wrap">
+        <div class="aviso" id="aviso" style="margin:0"></div>
+        <button class="grande primario" id="btnSalvar">Salvar configurações</button>
       </div>
     </div>
-    <div class="aviso" id="agAvisoYT" style="display:block;margin-top:12px">Conecte o canal no quadro <b>YouTube</b> (abaixo, à direita) para que título, descrição, visibilidade e miniatura sejam aplicados. Sem conexão, a live usa a chave de transmissão e as configurações padrão do YouTube Studio.</div>
-    <div class="ag-videos" id="agVideos"></div>
-    <ul class="ag-lista" id="agLista"></ul>
-    <div class="total">O servidor liga e desliga sozinho nos horários (horário de Brasília/Fortaleza). Uma live programada tem prioridade sobre a manual; se você encerrar uma live programada pelo botão, ela não religa.</div>
-  </section>
 
-  <section>
-    <h2>Playlist da transmissão</h2>
-    <ul id="playlist"></ul>
-    <div class="total" id="totalPlaylist"></div>
-
-    <h2 style="margin-top:26px">Biblioteca</h2>
-    <div class="soltar" id="soltar">Arraste os MP4 aqui ou <u>clique para escolher</u><br><small>Cada vídeo é padronizado em 1080p antes de ir para a live</small>
-      <div class="barra" id="barra"><i></i></div>
-    </div>
-    <input type="file" id="arquivos" accept="video/*" multiple hidden>
-    <ul id="biblioteca"></ul>
-  </section>
-
-  <section>
-    <h2>YouTube</h2>
-    <div class="yt-status"><span class="yt-ponto" id="ytPonto"></span><span id="ytTexto">Não conectado</span>
-      <button class="mini" id="ytDesconectar" style="margin-left:auto;display:none">Desconectar</button></div>
-    <div id="ytConfig">
-      <ol class="passos">
-        <li>No Google Cloud, crie um cliente OAuth do tipo <b>Aplicativo da Web</b> com este URI de redirecionamento: <code id="ytRetorno"></code></li>
-        <li>Cole aqui o ID e a chave secreta do cliente e salve.</li>
-        <li>Clique em <b>Conectar ao YouTube</b> e escolha o canal.</li>
-      </ol>
-      <label>ID do cliente <span id="ytIdInfo"></span></label>
-      <input id="ytClientId" class="ag" autocomplete="off" placeholder="….apps.googleusercontent.com">
-      <label>Chave secreta do cliente</label>
-      <input id="ytClientSecret" class="ag" type="password" autocomplete="off" placeholder="GOCSPX-…">
-      <div style="display:flex;gap:8px;margin-top:12px">
-        <button class="mini" id="ytSalvar">Salvar credenciais</button>
-        <button class="mini primario" id="ytConectar">Conectar ao YouTube</button>
+    <!-- ================= YOUTUBE ================= -->
+    <div class="vista" data-vista="youtube">
+      <div class="grade g2">
+        <section class="cartao">
+          <p class="rotulo">Conexão com o canal</p>
+          <div class="yt-status"><span class="yt-ponto" id="ytPonto"></span><span id="ytTexto">Não conectado</span>
+            <button class="mini" id="ytDesconectar" style="margin-left:auto;display:none">Desconectar</button></div>
+          <div id="ytConfig">
+            <ol class="passos">
+              <li>No Google Cloud, crie um cliente OAuth do tipo <b>Aplicativo da Web</b> com este URI de redirecionamento: <code id="ytRetorno"></code></li>
+              <li>Cole aqui o ID e a chave secreta do cliente e salve.</li>
+              <li>Clique em <b>Conectar ao YouTube</b> e escolha o canal.</li>
+            </ol>
+            <label>ID do cliente <span id="ytIdInfo"></span></label>
+            <input id="ytClientId" class="ag" autocomplete="off" placeholder="….apps.googleusercontent.com">
+            <label>Chave secreta do cliente</label>
+            <input id="ytClientSecret" class="ag" type="password" autocomplete="off" placeholder="GOCSPX-…">
+            <div style="display:flex;gap:14px;margin-top:20px;flex-wrap:wrap">
+              <button class="mini" id="ytSalvar">Salvar credenciais</button>
+              <button class="mini primario" id="ytConectar">Conectar ao YouTube</button>
+            </div>
+          </div>
+        </section>
+        <section class="cartao fundo">
+          <p class="rotulo">O que a conexão faz</p>
+          <ul style="gap:10px">
+            <li style="box-shadow:none;padding:4px 0">✝&nbsp; Cada live da agenda é criada no YouTube com título, descrição, visibilidade e miniatura</li>
+            <li style="box-shadow:none;padding:4px 0">✝&nbsp; Ela aparece no canal como "programada" e entra no ar sozinha</li>
+            <li style="box-shadow:none;padding:4px 0">✝&nbsp; O app usa uma chave de transmissão própria — nada para colar</li>
+            <li style="box-shadow:none;padding:4px 0">✝&nbsp; Miniatura personalizada exige o canal verificado por telefone</li>
+          </ul>
+        </section>
       </div>
     </div>
 
-    <h2 style="margin-top:24px">Destino das lives manuais</h2>
-    <label>Servidor (URL RTMP)</label>
-    <input id="rtmpUrl">
-    <label>Chave de transmissão <span id="chaveInfo"></span></label>
-    <input id="streamKey" type="password" autocomplete="off" placeholder="Cole aqui a chave do YouTube Studio">
-    <div class="check"><input type="checkbox" id="modoTeste"><span>Modo teste (grava em arquivo no servidor, não envia ao YouTube)</span></div>
-
-    <h2 style="margin-top:24px">Transmissão</h2>
-    <div class="duas">
-      <div><label>Duração</label>
-        <select id="horas">
-          <option value="0">Sem parar (24/7)</option><option value="1">1 hora</option><option value="3">3 horas</option>
-          <option value="6">6 horas</option><option value="12">12 horas</option><option value="24">24 horas</option>
-          <option value="48">48 horas</option><option value="168">7 dias</option>
-        </select></div>
-      <div><label>Qualidade</label>
-        <select id="qualidade"><option value="720p">720p (leve)</option><option value="1080p">1080p (pede VPS mais forte)</option></select></div>
+    <!-- ================= REGISTRO ================= -->
+    <div class="vista" data-vista="registro">
+      <section class="cartao">
+        <p class="rotulo">Registro do servidor</p>
+        <div class="log" id="log">—</div>
+      </section>
     </div>
-    <label>Modo</label>
-    <select id="modo">
-      <option value="completo">Completo — logo e letreiro por cima</option>
-      <option value="economico">Econômico — só os vídeos, quase sem uso de CPU</option>
-    </select>
-    <label>Vinheta entre os vídeos</label>
-    <select id="vinheta"></select>
-    <div class="check"><input type="checkbox" id="embaralhar"><span>Embaralhar a ordem a cada início</span></div>
-
-    <h2 style="margin-top:24px">Na tela</h2>
-    <label>Letreiro passando na parte de baixo (muda no ar)</label>
-    <textarea id="letreiro" placeholder="Ex.: Inscreva-se no canal  ✝  Novo Evangelho todos os dias às 5h"></textarea>
-    <div class="check"><input type="checkbox" id="usarLogo"><span>Mostrar logo no canto superior direito</span></div>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      <button class="mini" id="btnLogo">Enviar logo (PNG)</button>
-      <button class="mini" id="btnTirarLogo">Remover logo</button>
-    </div>
-    <input type="file" id="arqLogo" accept="image/*" hidden>
-    <img id="logoPrev" class="logo-prev" alt="logo">
-
-    <button class="primario" id="btnSalvar" style="margin-top:20px;width:100%">Salvar configurações</button>
-    <div class="aviso" id="aviso"></div>
-  </section>
-
-  <section style="grid-column:1/-1">
-    <h2>Registro</h2>
-    <div class="log" id="log">—</div>
-  </section>
-</main>
+  </main>
+</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -277,7 +501,7 @@ function desenhar() {
       <button class="mini" onclick="apagar('${v.id}')">🗑</button></li>`).join('')
     : '<div class="vazio">Nenhum vídeo enviado ainda.</div>';
 
-  desenharAgenda(); desenharYT();
+  desenharAgenda(); desenharYT(); desenharExtras();
   $('log').textContent = l.log.length ? l.log.slice().reverse().join('\n') : '—';
   preencherForm(c);
 }
@@ -398,7 +622,7 @@ $('ytSalvar').onclick = async () => {
 };
 $('ytConectar').onclick = () => { location.href = '/oauth/conectar'; };
 $('ytDesconectar').onclick = async () => { if (confirm('Desconectar o canal do YouTube? As próximas lives usarão a chave padrão.')) { await api('/api/youtube/desconectar', { method:'POST' }); atualizar(); } };
-{ const m = new URLSearchParams(location.search).get('yt'); if (m) { setTimeout(() => toast(m), 400); history.replaceState(null, '', '/'); } }
+{ const m = new URLSearchParams(location.search).get('yt'); if (m) { setTimeout(() => toast(m), 400); history.replaceState(null, '', '/#youtube'); } }
 
 async function apagarAg(id) {
   const a = estado.agenda.find(x => x.id === id);
@@ -461,6 +685,55 @@ $('btnLogo').onclick = () => $('arqLogo').click();
 $('arqLogo').onchange = async e => { const fd = new FormData(); fd.append('logo', e.target.files[0]);
   try { await api('/api/logo', { method:'POST', body: fd }); toast('Logo atualizada'); atualizar(); } catch (er) { toast(er.message); } e.target.value=''; };
 $('btnTirarLogo').onclick = async () => { await api('/api/logo', { method:'DELETE' }); toast('Logo removida'); atualizar(); };
+// ---------- navegação, tema e menu ----------
+const TITULOS = { inicio:'Início', agenda:'Agenda de lives', videos:'Vídeos', transmissao:'Transmissão', youtube:'YouTube', registro:'Registro' };
+function irPara(v) {
+  if (!TITULOS[v]) v = 'inicio';
+  document.querySelectorAll('nav.menu button').forEach(b => b.classList.toggle('ativo', b.dataset.vista === v));
+  document.querySelectorAll('.vista').forEach(s => s.classList.toggle('ativa', s.dataset.vista === v));
+  $('tituloVista').textContent = TITULOS[v];
+  if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+  abrirMenu(false); window.scrollTo({ top: 0 });
+}
+document.querySelectorAll('nav.menu button').forEach(b => b.onclick = () => irPara(b.dataset.vista));
+function abrirMenu(sim) { document.documentElement.classList.toggle('menu-aberto', !!sim); }
+function aplicarTema() { const t = document.documentElement.dataset.tema;
+  $('iconeTema').innerHTML = `<use href="#i-${t === 'escuro' ? 'lua' : 'sol'}"/>`; }
+$('btnTema').onclick = () => { const r = document.documentElement; r.dataset.tema = r.dataset.tema === 'escuro' ? 'claro' : 'escuro';
+  try { localStorage.setItem('tema', r.dataset.tema); } catch {} aplicarTema(); };
+$('btnRecolher').onclick = () => { const r = document.documentElement; r.classList.toggle('recolhido');
+  const rec = r.classList.contains('recolhido'); $('iconeRecolher').style.transform = rec ? 'rotate(180deg)' : '';
+  try { localStorage.setItem('menu', rec ? 'recolhido' : 'aberto'); } catch {} };
+if (document.documentElement.classList.contains('recolhido')) $('iconeRecolher').style.transform = 'rotate(180deg)';
+aplicarTema();
+{ const h = new Date().getHours(); const ola = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  $('saudacao').textContent = `${ola}, em Cristo · ${new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })}`; }
+irPara(location.hash.slice(1) || 'inicio');
+
+function desenharExtras() {
+  const { live: l, agenda, biblioteca: b, config: c, youtube: y } = estado;
+  const agora = Date.now();
+  $('pontoMenu').className = 'ponto' + (l.ativa ? ' on' : '');
+  $('textoMenu').textContent = l.ativa ? (c.modoTeste ? 'No ar · teste' : 'Ao vivo agora') : 'Fora do ar';
+  // aro: progresso até o fim programado, ou da volta da playlist
+  let frac = 0;
+  if (l.ativa && l.fim && l.inicio) frac = Math.min(1, (agora - l.inicio) / (l.fim - l.inicio));
+  else if (l.ativa && l.agora) { const v = b.find(x => x.nome === l.agora.nome); frac = v && v.duracao ? 1 - l.agora.faltam / v.duracao : 0; }
+  $('aro').setAttribute('stroke-dasharray', `${(frac * 553).toFixed(1)} 600`);
+  const futuras = agenda.filter(a => a.fim > agora);
+  $('contAgenda').textContent = futuras.length; $('contAgenda').style.display = futuras.length ? '' : 'none';
+  $('contVideos').textContent = b.length; $('contVideos').style.display = b.length ? '' : 'none';
+  const pl = c.playlist.filter(id => b.some(v => v.id === id));
+  $('resumoVideos').textContent = pl.length + (pl.length === 1 ? ' vídeo' : ' vídeos');
+  $('proximasInicio').innerHTML = futuras.slice(0, 4).map(a => {
+    const noAr = l.ativa && l.agendamento === a.id;
+    return `<li>${a.temMiniatura ? `<img class="ag-thumb" src="/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}" alt="">` : '<span class="ag-thumb vazia">✝</span>'}
+      <span class="nome">${esc(a.titulo)}<br><small style="color:var(--sub)">${dataHora(a.inicio)} → ${mesmoDia(a.inicio, a.fim) ? hora(a.fim) : dataHora(a.fim)}</small></span>
+      ${noAr ? '<span class="tag noar">no ar</span>' : ''}</li>`; }).join('') || '<div class="vazio">Nenhuma live programada.</div>';
+  $('ytPontoInicio').className = 'yt-ponto' + (y.conectado ? ' on' : '');
+  $('ytTextoInicio').textContent = $('ytTexto').textContent;
+  $('logInicio').textContent = l.log.length ? l.log.slice(-6).reverse().join('\n') : '—';
+}
 </script>
 </body>
 </html>
