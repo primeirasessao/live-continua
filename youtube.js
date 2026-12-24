@@ -169,6 +169,14 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
     return it ? it.status.lifeCycleStatus : 'apagada';
   }
 
+  // ---------- alertas ----------
+  async function chatDaLive(ytId) {
+    const r = await chamar('GET', '/liveBroadcasts?part=snippet&id=' + ytId);
+    return (((r.items || [])[0] || {}).snippet || {}).liveChatId || '';
+  }
+  const mensagens = (chatId, pagina) => chamar('GET', '/liveChat/messages?' + new URLSearchParams({ part: 'snippet,authorDetails', liveChatId: chatId, maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) }));
+  const inscritos = () => chamar('GET', '/subscriptions?part=snippet,subscriberSnippet&myRecentSubscribers=true&maxResults=50');
+
   async function vincular(ytId) {
     const s = await garantirStream();
     await chamar('POST', `/liveBroadcasts/bind?id=${ytId}&part=id,contentDetails&streamId=${s.id}`);
@@ -187,5 +195,5 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
   });
 
   return { conectado, urlAutorizacao, concluirAutorizacao, definirCredenciais, desconectar, publico,
-    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream };
+    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream, chatDaLive, mensagens, inscritos };
 };

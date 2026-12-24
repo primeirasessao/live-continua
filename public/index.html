@@ -166,6 +166,7 @@
   .ag-lista li{flex-wrap:wrap}
   @media(max-width:760px){.ag-quando{min-width:0}}
 
+  .al-previa{display:block;width:100%;aspect-ratio:620/168;object-fit:contain;border-radius:20px;background:linear-gradient(135deg,#55606b,#2c3239)}
   /* youtube */
   .yt-status{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:22px;box-shadow:var(--in);font-weight:600}
   .yt-ponto{width:11px;height:11px;border-radius:50%;background:var(--sub2);flex-shrink:0}
@@ -199,6 +200,7 @@
   <symbol id="i-videos" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></symbol>
   <symbol id="i-transmissao" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.2"/><path d="M8 8a5.6 5.6 0 0 0 0 8M16 8a5.6 5.6 0 0 1 0 8M5.2 5.2a9.5 9.5 0 0 0 0 13.6M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></symbol>
   <symbol id="i-youtube" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.5v5l4-2.5z"/></symbol>
+  <symbol id="i-alertas" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
   <symbol id="i-registro" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
   <symbol id="i-recolher" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
@@ -222,6 +224,7 @@
       <button data-vista="inicio" class="ativo" title="Início"><svg class="ic"><use href="#i-inicio"/></svg><span>Início</span></button>
       <button data-vista="agenda" title="Agenda"><svg class="ic"><use href="#i-agenda"/></svg><span>Agenda</span><em class="cont" id="contAgenda" style="font-style:normal">0</em></button>
       <button data-vista="transmissao" title="Transmissão"><svg class="ic"><use href="#i-transmissao"/></svg><span>Transmissão</span></button>
+      <button data-vista="alertas" title="Alertas"><svg class="ic"><use href="#i-alertas"/></svg><span>Alertas</span></button>
       <button data-vista="youtube" title="YouTube"><svg class="ic"><use href="#i-youtube"/></svg><span>YouTube</span></button>
       <button data-vista="registro" title="Registro"><svg class="ic"><use href="#i-registro"/></svg><span>Registro</span></button>
     </nav>
@@ -379,6 +382,44 @@
       <div style="display:flex;justify-content:flex-end;gap:16px;align-items:center;flex-wrap:wrap">
         <div class="aviso" id="aviso" style="margin:0"></div>
         <button class="grande primario" id="btnSalvar">Salvar configurações</button>
+      </div>
+    </div>
+
+    <!-- ================= ALERTAS ================= -->
+    <div class="vista" data-vista="alertas">
+      <div class="aviso" id="alAviso" style="margin:0"></div>
+      <div class="grade g3">
+        <section class="cartao">
+          <p class="rotulo">Novo inscrito</p>
+          <img class="al-previa" data-previa="inscrito" alt="Prévia do cartão: Novo inscrito">
+          <label class="check"><input type="checkbox" class="ag" data-alerta="inscrito"><span>Mostrar quando alguém se inscrever</span></label>
+          <button class="mini" style="margin-top:18px" data-teste="inscrito">Testar na live</button>
+        </section>
+        <section class="cartao">
+          <p class="rotulo">Novo membro</p>
+          <img class="al-previa" data-previa="membro" alt="Prévia do cartão: Novo membro">
+          <label class="check"><input type="checkbox" class="ag" data-alerta="membro"><span>Mostrar novos membros, renovações e presentes</span></label>
+          <button class="mini" style="margin-top:18px" data-teste="membro">Testar na live</button>
+        </section>
+        <section class="cartao">
+          <p class="rotulo">Super Chat</p>
+          <img class="al-previa" data-previa="superchat" alt="Prévia do cartão: Super Chat">
+          <label class="check"><input type="checkbox" class="ag" data-alerta="superchat"><span>Mostrar Super Chats e Super Stickers</span></label>
+          <button class="mini" style="margin-top:18px" data-teste="superchat">Testar na live</button>
+        </section>
+      </div>
+      <div class="grade g2">
+        <section class="cartao">
+          <p class="rotulo">Ajustes</p>
+          <label class="check"><input type="checkbox" class="ag" data-alerta="mensagem"><span>Mostrar a mensagem escrita pela pessoa</span></label>
+          <label>Lugar na tela (vale a partir da próxima live)</label>
+          <select class="ag" id="alPosicao"><option value="topo">Em cima, à esquerda</option><option value="base">Embaixo, à esquerda (acima do letreiro)</option></select>
+          <div class="total">O YouTube só informa inscritos que deixam as próprias inscrições públicas; os demais não aparecem. Os alertas podem levar alguns segundos, e até cerca de 1 min nas lives muito longas.</div>
+        </section>
+        <section class="cartao">
+          <p class="rotulo">Últimos alertas</p>
+          <ul id="alUltimos"></ul>
+        </section>
       </div>
     </div>
 
@@ -668,7 +709,7 @@ $('arqLogo').onchange = async e => { const fd = new FormData(); fd.append('logo'
   try { await api('/api/logo', { method:'POST', body: fd }); toast('Logo atualizada'); atualizar(); } catch (er) { toast(er.message); } e.target.value=''; };
 $('btnTirarLogo').onclick = async () => { await api('/api/logo', { method:'DELETE' }); toast('Logo removida'); atualizar(); };
 // ---------- navegação, tema e menu ----------
-const TITULOS = { inicio:'Início', agenda:'Agenda de lives', transmissao:'Transmissão', youtube:'YouTube', registro:'Registro' };
+const TITULOS = { inicio:'Início', agenda:'Agenda de lives', transmissao:'Transmissão', alertas:'Alertas na live', youtube:'YouTube', registro:'Registro' };
 function irPara(v) {
   if (!TITULOS[v]) v = 'inicio';
   document.querySelectorAll('nav.menu button').forEach(b => b.classList.toggle('ativo', b.dataset.vista === v));
@@ -692,7 +733,30 @@ aplicarTema();
   $('saudacao').textContent = `${ola}, em Cristo · ${new Date().toLocaleDateString('pt-BR', { weekday:'long', day:'numeric', month:'long' })}`; }
 irPara(location.hash.slice(1) || 'inicio');
 
+// ---------- alertas ----------
+const carregarPrevias = () => document.querySelectorAll('[data-previa]').forEach(i => { i.src = `/api/alertas/previa/${i.dataset.previa}?v=${Date.now()}`; });
+async function salvarAlertas(o) { try { await api('/api/config', { method:'POST', body: JSON.stringify({ alertas: o }) }); toast('Alertas atualizados'); if ('mensagem' in o) carregarPrevias(); } catch (e) { toast(e.message); } atualizar(); }
+document.querySelectorAll('[data-alerta]').forEach(c => c.onchange = () => salvarAlertas({ [c.dataset.alerta]: c.checked }));
+$('alPosicao').onchange = () => salvarAlertas({ posicao: $('alPosicao').value });
+document.querySelectorAll('[data-teste]').forEach(b => b.onclick = async () => {
+  try { await api('/api/alertas/teste/' + b.dataset.teste, { method:'POST' }); toast('Teste enviado — aparece na live em alguns segundos'); } catch (e) { toast(e.message); } });
+carregarPrevias();
+function desenharAlertas() {
+  const { alertas: a, config: c, youtube: y, live: l } = estado;
+  document.querySelectorAll('[data-alerta]').forEach(i => { i.checked = c.alertas[i.dataset.alerta]; });
+  if (document.activeElement !== $('alPosicao')) $('alPosicao').value = c.alertas.posicao;
+  document.querySelectorAll('[data-teste]').forEach(b => { b.disabled = !a.noVideo; });
+  const aviso = !a.disponivel ? 'Os alertas não carregaram neste servidor. A live funciona normalmente sem eles.'
+    : c.modo === 'economico' ? 'O modo Econômico não permite desenhar sobre o vídeo. Para usar os alertas, troque para Completo em Transmissão.'
+    : !y.conectado ? 'Conecte o canal em YouTube, no menu, para receber inscritos, membros e Super Chats.'
+    : c.modoTeste ? 'O Modo teste está ligado em Transmissão: só os alertas de teste aparecem.' : '';
+  $('alAviso').textContent = aviso; $('alAviso').style.display = aviso ? 'block' : 'none';
+  $('alUltimos').innerHTML = a.ultimos.slice(0, 8).map(u => `<li><span class="nome">${esc(u.nome)}<br><small style="color:var(--sub)">${{ inscrito:'novo inscrito', membro:'membro', superchat:'Super Chat' }[u.tipo]} · ${dataHora(u.em)}</small></span>${u.valor ? `<span class="tag proxima">${esc(u.valor)}</span>` : ''}</li>`).join('')
+    || '<div class="vazio">Nenhum alerta ainda.</div>';
+}
+
 function desenharExtras() {
+  desenharAlertas();
   const { live: l, agenda, biblioteca: b, config: c, youtube: y } = estado;
   const agora = Date.now();
   $('pontoMenu').className = 'ponto' + (l.ativa ? ' on' : '');

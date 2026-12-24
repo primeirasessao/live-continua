@@ -49,6 +49,9 @@ Com o canal conectado, cada live da agenda é criada no YouTube com **título, d
 
 Miniatura personalizada exige o canal verificado por telefone (youtube.com/verify).
 
+## Alertas na live
+Cartões animados sobre o vídeo quando alguém se inscreve, vira membro ou envia Super Chat (tela **Alertas** do painel). Precisam do canal conectado e do modo **Completo**. O YouTube só informa inscritos com inscrições públicas. O ritmo das consultas se ajusta à duração da live para caber na cota diária da API (10.000 unidades).
+
 ## No YouTube
 1. YouTube Studio → **Criar → Transmitir ao vivo → Streaming** (na primeira vez, a liberação pode levar até 24 h).
 2. Copie a **chave de transmissão** e cole no painel. Ela fica só no servidor.

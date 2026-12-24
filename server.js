@@ -47,9 +47,11 @@ const PADRAO = {
   vinheta: '',           // id de um vídeo da biblioteca tocado entre os demais
   letreiro: '',
   usarLogo: true,
+  alertas: { inscrito: true, membro: true, superchat: true, mensagem: true, posicao: 'topo' }, // cartões sobre o vídeo
   modoTeste: false,      // grava em arquivo em vez de enviar ao YouTube
 };
 let config = { ...PADRAO, ...ler(F.config, {}) };
+config.alertas = { ...PADRAO.alertas, ...config.alertas };
 let biblioteca = ler(F.biblioteca, []);
 const salvarConfig = () => gravar(F.config, config);
 const salvarBiblioteca = () => gravar(F.biblioteca, biblioteca);
@@ -134,6 +136,12 @@ const registrar = msg => {
   console.log(linha);
 };
 const yt = require('./youtube')({ arquivo: path.join(DATA, 'youtube.json'), registrar });
+const cartoes = require('./cartoes');
+const alertas = require('./alertas')({
+  arquivo: path.join(DATA, 'alertas.json'), yt, live, config: () => config, registrar, mostrar: cartoes.mostrar,
+  transmissaoAtual: () => (live.ativa && live.proc && live.comAlertas && yt.conectado() && !config.modoTeste
+    ? (agenda.find(a => a.id === live.agendamento) || {}).ytId : null),
+});
 
 function montarLista(lista) {
   let ids = (lista || []).filter(id => biblioteca.some(v => v.id === id && v.status === 'pronto'));
@@ -156,12 +164,18 @@ function argumentosFfmpeg(segundosRestantes) {
   const a = ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1',
     '-re', '-stream_loop', '-1', '-f', 'concat', '-safe', '0', '-i', F.lista];
   const destino = config.modoTeste ? F.teste : (live.destino || `${config.rtmpUrl.replace(/\/+$/, '')}/${config.streamKey}`);
+  live.comAlertas = config.modo !== 'economico' && cartoes.disponivel;
   if (config.modo === 'economico') {
     a.push('-map', '0:v', '-map', '0:a', '-c', 'copy');
   } else {
     const [W, H, kbps] = config.qualidade === '1080p' ? [1920, 1080, 5000] : [1280, 720, 3000];
     const temLogo = config.usarLogo && fs.existsSync(F.logo);
     if (temLogo) a.push('-i', F.logo);
+    let caixa = null;
+    if (live.comAlertas) {
+      caixa = cartoes.ajustar(H);
+      a.push('-thread_queue_size', '8', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${caixa.w}x${caixa.h}`, '-r', String(cartoes.FPS), '-i', 'pipe:3');
+    }
     const fs_ = Math.round(H * 0.045);
     let g = `[0:v]scale=${W}:${H},fps=30[v0]`;
     let ult = 'v0';
@@ -174,6 +188,11 @@ function argumentosFfmpeg(segundosRestantes) {
         `:box=1:boxcolor=black@0.55:boxborderw=${Math.round(fs_ * 0.45)}` +
         `:x=w-mod(t*${Math.round(W / 12)}\\,w+tw):y=h-th-${Math.round(H * 0.06)}[v2]`;
       ult = 'v2';
+    }
+    if (caixa) { // cartões de alerta por cima de tudo; se o pipe fechar, o vídeo continua
+      const y = config.alertas.posicao === 'base' ? H - caixa.h - Math.round(H * 0.15) : Math.round(H * 0.03);
+      g += `;[${ult}][${temLogo ? 2 : 1}:v]overlay=${Math.round(W * 0.015)}:${y}:eof_action=pass[v3]`;
+      ult = 'v3';
     }
     a.push('-filter_complex', g, '-map', `[${ult}]`, '-map', '0:a',
       '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p',
@@ -191,7 +210,9 @@ function argumentosFfmpeg(segundosRestantes) {
 function lancar() {
   const restante = live.fim ? (live.fim - Date.now()) / 1000 : 0;
   if (live.fim && restante <= 1) return encerrar('Tempo programado concluído');
-  const p = spawn('ffmpeg', argumentosFfmpeg(restante));
+  const args = argumentosFfmpeg(restante);
+  const p = spawn('ffmpeg', args, { stdio: ['pipe', 'pipe', 'pipe', ...(live.comAlertas ? ['pipe'] : [])] });
+  if (live.comAlertas) cartoes.alimentar(p.stdio[3]);
   live.proc = p;
   live.base = live.segundos;
   let buf = '', erro = '';
@@ -235,6 +256,7 @@ const quando = ms => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/F
 function encerrar(motivo) {
   live.parando = true;
   live.ativa = false;
+  cartoes.esvaziar();
   const ag = agenda.find(a => a.id === live.agendamento);
   if (ag && ag.ytId && !config.modoTeste) { const id = ag.ytId; setTimeout(() => yt.concluir(id), 8000); }
   live.agendamento = null; live.ids = null; live.destino = null;
@@ -391,6 +413,7 @@ app.get('/api/estado', (req, res) => res.json({
   },
   agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),
   youtube: yt.publico(),
+  alertas: { disponivel: cartoes.disponivel, noVideo: !!(live.ativa && live.proc && live.comAlertas), ultimos: alertas.ultimos() },
   servidorAgora: Date.now(),
 }));
 
@@ -398,6 +421,10 @@ app.post('/api/config', (req, res) => {
   const b = req.body || {};
   for (const k of ['rtmpUrl', 'qualidade', 'modo', 'vinheta', 'letreiro']) if (typeof b[k] === 'string') config[k] = b[k].trim();
   for (const k of ['embaralhar', 'usarLogo', 'modoTeste']) if (typeof b[k] === 'boolean') config[k] = b[k];
+  if (b.alertas && typeof b.alertas === 'object') {
+    for (const k of ['inscrito', 'membro', 'superchat', 'mensagem']) if (typeof b.alertas[k] === 'boolean') config.alertas[k] = b.alertas[k];
+    if (['topo', 'base'].includes(b.alertas.posicao)) config.alertas.posicao = b.alertas.posicao;
+  }
   if (b.horas !== undefined) config.horas = Math.max(0, Number(b.horas) || 0);
   if (Array.isArray(b.playlist)) config.playlist = b.playlist.filter(id => biblioteca.some(v => v.id === id));
   if (typeof b.streamKey === 'string' && b.streamKey.trim()) config.streamKey = b.streamKey.trim();
@@ -547,6 +574,26 @@ app.post('/api/agenda/:id/miniatura', uploadImg.single('miniatura'), async (req,
 app.get('/api/agenda/:id/miniatura', (req, res) => {
   const f = path.join(DIR.miniaturas, req.params.id.replace(/[^\w-]/g, '') + '.jpg');
   fs.existsSync(f) ? res.sendFile(f) : res.status(404).end();
+});
+
+// ---------- alertas: prévia e teste ----------
+const EXEMPLOS = {
+  inscrito: { tipo: 'inscrito', nome: 'Maria Aparecida', detalhe: 'Que alegria ter você aqui!' },
+  membro: { tipo: 'membro', nome: 'João Batista', detalhe: 'Nível Apóstolo' },
+  superchat: { tipo: 'superchat', nome: 'Ana Clara', valor: 'R$ 20,00', mensagem: 'Que Deus abençoe este canal! Rezem pela minha família 🙏', detalhe: 'Deus abençoe sua generosidade!' },
+};
+app.get('/api/alertas/previa/:tipo', async (req, res) => {
+  const a = EXEMPLOS[req.params.tipo];
+  if (!a || !cartoes.disponivel) return res.status(404).end();
+  try { res.type('png').set('Cache-Control', 'no-store').send(await cartoes.previa({ ...a, mensagem: config.alertas.mensagem ? a.mensagem : undefined })); }
+  catch (e) { res.status(500).json({ erro: e.message }); }
+});
+app.post('/api/alertas/teste/:tipo', (req, res) => {
+  const a = EXEMPLOS[req.params.tipo];
+  if (!a) return res.status(404).json({ erro: 'Tipo desconhecido' });
+  if (!(live.ativa && live.proc && live.comAlertas)) return res.status(400).json({ erro: 'O teste precisa de uma live no ar no modo Completo.' });
+  cartoes.mostrar({ ...a, rotulo: 'TESTE', mensagem: config.alertas.mensagem ? a.mensagem : undefined });
+  res.json({ ok: true });
 });
 
 // ---------- conexão com o YouTube ----------
