@@ -9,6 +9,9 @@ SENHA_PAINEL="troque-esta-senha"
 exec > /var/log/live-continua-instalacao.log 2>&1
 set -x
 
+# 0. Espera a internet (ate ~30 min) antes de instalar
+for i in $(seq 1 180); do curl -fsS -m 5 https://get.docker.com >/dev/null && break; sleep 10; done
+
 # 1. Docker
 apt-get update -y
 apt-get install -y ca-certificates curl cron
