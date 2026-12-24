@@ -53,7 +53,9 @@ let config = { ...PADRAO, ...ler(F.config, {}) };
 let biblioteca = ler(F.biblioteca, []);
 const salvarConfig = () => gravar(F.config, config);
 const salvarBiblioteca = () => gravar(F.biblioteca, biblioteca);
-let agenda = ler(F.agenda, []);   // [{ id, titulo, inicio, fim, videos: [ids] (vazio = playlist) }]
+let agenda = ler(F.agenda, []);   // [{ id, titulo, inicio, fim, videos: [ids dos vídeos enviados para ela] }]
+// Não existe biblioteca: cada vídeo pertence a uma live programada (v.dono = id do agendamento) ou é a vinheta (v.dono = 'vinheta').
+// Quando a live termina, os vídeos dela são apagados do servidor.
 const salvarAgenda = () => gravar(F.agenda, agenda);
 fs.writeFileSync(F.letreiro, config.letreiro || ' ');
 
@@ -134,7 +136,7 @@ const registrar = msg => {
 const yt = require('./youtube')({ arquivo: path.join(DATA, 'youtube.json'), registrar });
 
 function montarLista(lista) {
-  let ids = (lista && lista.length ? lista : config.playlist).filter(id => biblioteca.some(v => v.id === id && v.status === 'pronto'));
+  let ids = (lista || []).filter(id => biblioteca.some(v => v.id === id && v.status === 'pronto'));
   if (config.embaralhar) ids = ids.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
   const vinheta = biblioteca.find(v => v.id === config.vinheta && v.status === 'pronto');
   const ordem = [];
@@ -212,10 +214,11 @@ function lancar() {
 
 function iniciar(ag, destino) {
   if (live.ativa) return { erro: 'A transmissão já está no ar.' };
+  if (!ag) return { erro: 'Programe a live na Agenda, escolhendo os vídeos dela.' };
   if (!config.modoTeste && !destino && !config.streamKey) return { erro: 'Informe a chave de transmissão do YouTube.' };
-  const ids = ag && ag.videos && ag.videos.length ? ag.videos : null;
+  const ids = ag.videos || [];
   const n = montarLista(ids);
-  if (!n) return { erro: ag ? `“${ag.titulo}”: nenhum vídeo pronto para tocar.` : 'Adicione pelo menos um vídeo pronto à playlist.' };
+  if (!n) return { erro: `“${ag.titulo}”: nenhum vídeo pronto para tocar (envie os vídeos ou aguarde a preparação).` };
   Object.assign(live, {
     ativa: true, parando: false, inicio: Date.now(),
     fim: ag ? ag.fim : (config.horas > 0 ? Date.now() + config.horas * 3600e3 : null),
@@ -238,6 +241,7 @@ function encerrar(motivo) {
   if (live.proc) live.proc.kill('SIGINT');
   gravar(F.sessao, { ativa: false });
   registrar('Transmissão encerrada — ' + motivo);
+  setTimeout(limparVideos, 15000);
   return { ok: true };
 }
 
@@ -341,7 +345,7 @@ function validarAgendamento(b, ignorar) {
   if (fim - inicio > 7 * 24 * 3600e3) return { erro: 'Cada live programada pode durar no máximo 7 dias.' };
   const choque = agenda.find(a => a.id !== ignorar && a.inicio < fim && inicio < a.fim);
   if (choque) return { erro: `Bate com “${choque.titulo}” (${quando(choque.inicio)} – ${quando(choque.fim)}).` };
-  const videos = Array.isArray(b.videos) ? b.videos.filter(id => biblioteca.some(v => v.id === id)) : [];
+  const videos = Array.isArray(b.videos) ? b.videos.filter(id => biblioteca.some(v => v.id === id && (!ignorar || v.dono === ignorar))) : [];
   const titulo = String(b.titulo || '').trim().slice(0, 100) || 'Live programada';
   const descricao = String(b.descricao || '').slice(0, 5000);
   const visibilidade = ['public', 'unlisted', 'private'].includes(b.visibilidade) ? b.visibilidade : 'public';
@@ -412,17 +416,53 @@ const upload = multer({
   }),
   limits: { fileSize: 8 * 1024 ** 3 },
 });
+// envia vídeos para uma live programada (?dono=<id do agendamento>) ou a vinheta (?dono=vinheta)
 app.post('/api/videos', upload.array('videos', 50), (req, res) => {
+  const dono = String(req.query.dono || '');
+  const ag = agenda.find(a => a.id === dono);
+  const descartar = () => (req.files || []).forEach(f => fs.rmSync(f.path, { force: true }));
+  if (dono !== 'vinheta' && !ag) { descartar(); return res.status(400).json({ erro: 'Escolha para qual live programada são os vídeos.' }); }
+  if (ag && ag.fim <= Date.now()) { descartar(); return res.status(400).json({ erro: 'Essa live já terminou.' }); }
   for (const f of req.files || []) {
     const nome = Buffer.from(f.originalname, 'latin1').toString('utf8').replace(/\.[^.]+$/, '');
     const id = path.parse(f.filename).name;
-    biblioteca.push({ id, nome, original: f.filename, status: 'na fila', duracao: 0, enviadoEm: Date.now() });
-    if (!config.playlist.includes(id)) config.playlist.push(id);
+    biblioteca.push({ id, nome, original: f.filename, status: 'na fila', duracao: 0, enviadoEm: Date.now(), dono });
+    if (ag) ag.videos.push(id);
+    else { const antiga = config.vinheta; config.vinheta = id; if (antiga) apagarVideo(antiga); }
     fila.push(id);
   }
-  salvarBiblioteca(); salvarConfig(); processarFila();
-  res.json({ ok: true });
+  salvarBiblioteca(); salvarConfig(); salvarAgenda(); processarFila();
+  res.json({ ok: true, item: ag || null });
 });
+function apagarVideo(id) {
+  if (live.ativa && (live.ids || []).includes(id)) return false; // está tocando agora
+  const v = biblioteca.find(x => x.id === id);
+  biblioteca = biblioteca.filter(x => x.id !== id);
+  fs.rmSync(path.join(DIR.prontos, id + '.mp4'), { force: true });
+  if (v && v.original) fs.rmSync(path.join(DIR.originais, v.original), { force: true });
+  agenda.forEach(a => { a.videos = (a.videos || []).filter(x => x !== id); });
+  if (config.vinheta === id) config.vinheta = '';
+  return true;
+}
+// apaga os vídeos de lives que já terminaram ou foram removidas
+function limparVideos() {
+  const agora = Date.now();
+  // versões antigas tinham biblioteca: dá dono a quem já estava numa live, o resto sai
+  for (const v of biblioteca) if (!v.dono) {
+    const ag = agenda.find(a => (a.videos || []).includes(v.id));
+    v.dono = ag ? ag.id : (config.vinheta === v.id ? 'vinheta' : '-');
+  }
+  const apagar = biblioteca.filter(v => {
+    if (v.dono === 'vinheta') return config.vinheta !== v.id;
+    const ag = agenda.find(a => a.id === v.dono);
+    return !ag || (ag.fim <= agora && live.agendamento !== ag.id);
+  });
+  let n = 0;
+  for (const v of apagar) if (apagarVideo(v.id)) n++;
+  if (n) { registrar(`${n} vídeo(s) de lives encerradas apagado(s) do servidor`); salvarBiblioteca(); salvarAgenda(); salvarConfig(); }
+}
+setInterval(limparVideos, 60e3);
+setTimeout(limparVideos, 8000);
 app.patch('/api/videos/:id', (req, res) => {
   const v = biblioteca.find(x => x.id === req.params.id);
   if (!v) return res.status(404).json({ erro: 'Vídeo não encontrado' });
@@ -432,12 +472,8 @@ app.patch('/api/videos/:id', (req, res) => {
 app.delete('/api/videos/:id', (req, res) => {
   const v = biblioteca.find(x => x.id === req.params.id);
   if (!v) return res.status(404).json({ erro: 'Vídeo não encontrado' });
-  biblioteca = biblioteca.filter(x => x.id !== v.id);
-  config.playlist = config.playlist.filter(id => id !== v.id);
-  if (config.vinheta === v.id) config.vinheta = '';
-  fs.rmSync(path.join(DIR.prontos, v.id + '.mp4'), { force: true });
-  if (v.original) fs.rmSync(path.join(DIR.originais, v.original), { force: true });
-  salvarBiblioteca(); salvarConfig(); res.json({ ok: true });
+  if (!apagarVideo(v.id)) return res.status(400).json({ erro: 'Esse vídeo está tocando agora. Encerre a live antes de tirá-lo.' });
+  salvarBiblioteca(); salvarConfig(); salvarAgenda(); res.json({ ok: true });
 });
 
 const uploadLogo = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 ** 2 } });
@@ -481,6 +517,7 @@ app.delete('/api/agenda/:id', (req, res) => {
   agenda = agenda.filter(a => a.id !== item.id); salvarAgenda();
   fs.rmSync(path.join(DIR.miniaturas, item.id + '.jpg'), { force: true });
   registrar(`Agendamento removido: “${item.titulo}”`);
+  setTimeout(limparVideos, 3000);
   // a do YouTube some junto se ainda não aconteceu (se estiver no ar, é encerrada)
   if (item.ytId && yt.conectado() && item.fim > Date.now()) {
     (live.agendamento === item.id ? yt.concluir(item.ytId) : yt.apagarTransmissao(item.ytId)).catch(e => registrar('YouTube: ' + e.message));
@@ -544,7 +581,7 @@ setInterval(() => {
   if (agenda.length !== antes) salvarAgenda();
 }, 3600e3);
 
-app.post('/api/iniciar', (req, res) => { const r = iniciar(); res.status(r.erro ? 400 : 200).json(r); });
+app.post('/api/iniciar', (req, res) => res.status(400).json({ erro: 'Use “Ao vivo agora” na Agenda e escolha os vídeos.' }));
 app.post('/api/parar', (req, res) => {
   if (!live.ativa) return res.json({ ok: true });
   const ag = agenda.find(a => a.id === live.agendamento);

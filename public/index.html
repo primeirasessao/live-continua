@@ -151,7 +151,7 @@
   .logo-prev{max-height:58px;margin-top:12px;border-radius:12px;background:#000;display:none}
 
   /* agenda */
-  .ag-form{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:18px}
+  .ag-form{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:18px}
   .ag-form2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.1fr);gap:18px;margin-top:4px}
   @media(max-width:1100px){.ag-form{grid-template-columns:1fr 1fr}.ag-form2{grid-template-columns:1fr}}
   @media(max-width:560px){.ag-form{grid-template-columns:1fr}}
@@ -221,7 +221,6 @@
     <nav class="menu">
       <button data-vista="inicio" class="ativo" title="Início"><svg class="ic"><use href="#i-inicio"/></svg><span>Início</span></button>
       <button data-vista="agenda" title="Agenda"><svg class="ic"><use href="#i-agenda"/></svg><span>Agenda</span><em class="cont" id="contAgenda" style="font-style:normal">0</em></button>
-      <button data-vista="videos" title="Vídeos"><svg class="ic"><use href="#i-videos"/></svg><span>Vídeos</span><em class="cont" id="contVideos" style="font-style:normal">0</em></button>
       <button data-vista="transmissao" title="Transmissão"><svg class="ic"><use href="#i-transmissao"/></svg><span>Transmissão</span></button>
       <button data-vista="youtube" title="YouTube"><svg class="ic"><use href="#i-youtube"/></svg><span>YouTube</span></button>
       <button data-vista="registro" title="Registro"><svg class="ic"><use href="#i-registro"/></svg><span>Registro</span></button>
@@ -242,7 +241,7 @@
         <div><h1 id="tituloVista">Início</h1><p id="saudacao"></p></div>
       </div>
       <div class="acoes">
-        <button id="btnIniciar" class="grande primario"><svg class="ic"><use href="#i-play"/></svg>Entrar ao vivo</button>
+        <button id="btnIniciar" class="grande primario"><svg class="ic"><use href="#i-play"/></svg>Ao vivo agora</button>
         <button id="btnParar" class="grande perigo" disabled><svg class="ic"><use href="#i-stop"/></svg>Encerrar</button>
       </div>
     </div>
@@ -263,7 +262,7 @@
               <div class="metricas">
                 <div class="metrica"><b id="termina">—</b><small>termina</small></div>
                 <div class="metrica"><b id="proxima">—</b><small id="proximaSub">próxima live</small></div>
-                <div class="metrica"><b id="resumoVideos">—</b><small>na playlist</small></div>
+                <div class="metrica"><b id="resumoVideos">—</b><small>girando em loop</small></div>
               </div>
             </div>
           </div>
@@ -295,10 +294,12 @@
           <div><label>Título da live no YouTube</label><input class="ag" id="agTitulo" maxlength="100" placeholder="Ex.: Evangelho do dia — Lc 2,1-14 | Liturgia da Palavra"></div>
           <div><label>Começa</label><input class="ag" id="agInicio" type="datetime-local"></div>
           <div><label>Termina</label><input class="ag" id="agFim" type="datetime-local"></div>
-          <div><label>Vídeos</label>
-            <select class="ag" id="agFonte"><option value="playlist">A playlist da transmissão</option><option value="escolher">Escolher vídeos…</option></select></div>
         </div>
-        <div class="ag-videos" id="agVideos"></div>
+        <label>Vídeos desta live <small style="color:var(--sub2)">— giram em loop na ordem abaixo e são apagados do servidor quando a live termina</small></label>
+        <div class="soltar" id="agSoltar" style="margin-bottom:14px;padding:22px"><svg class="ic"><use href="#i-nuvem"/></svg><br><b>Arraste os vídeos aqui</b> ou clique para escolher<br><small>MP4, MOV… · padronizados em 1080p · até 8 GB por envio</small>
+          <div class="barra" id="agBarra"><i></i></div></div>
+        <input type="file" id="agArquivos" accept="video/*" multiple hidden>
+        <ul id="agVideosLista"></ul>
         <div class="ag-form2">
           <div><label>Descrição no YouTube</label><textarea class="ag" id="agDescricao" maxlength="5000" placeholder="Texto que aparece abaixo da live, com links e hashtags"></textarea></div>
           <div><label>Visibilidade</label>
@@ -322,25 +323,6 @@
         <ul class="ag-lista" id="agLista"></ul>
         <div class="total">O servidor liga e desliga sozinho nos horários (horário de Brasília/Fortaleza). Uma live programada tem prioridade sobre a manual; se você encerrar uma live programada pelo botão, ela não religa.</div>
       </section>
-    </div>
-
-    <!-- ================= VÍDEOS ================= -->
-    <div class="vista" data-vista="videos">
-      <div class="grade g2">
-        <section class="cartao">
-          <p class="rotulo">Playlist da transmissão</p>
-          <ul id="playlist"></ul>
-          <div class="total" id="totalPlaylist"></div>
-        </section>
-        <section class="cartao">
-          <p class="rotulo">Biblioteca</p>
-          <div class="soltar" id="soltar"><svg class="ic"><use href="#i-nuvem"/></svg><br><b>Arraste os MP4 aqui</b> ou clique para escolher<br><small>Cada vídeo é padronizado em 1080p antes de ir para a live · até 8 GB por envio</small>
-            <div class="barra" id="barra"><i></i></div>
-          </div>
-          <input type="file" id="arquivos" accept="video/*" multiple hidden>
-          <ul id="biblioteca"></ul>
-        </section>
-      </div>
     </div>
 
     <!-- ================= TRANSMISSÃO ================= -->
@@ -371,8 +353,14 @@
             <option value="completo">Completo — logo e letreiro por cima</option>
             <option value="economico">Econômico — só os vídeos, quase sem CPU</option>
           </select>
-          <label>Vinheta entre os vídeos</label>
-          <select id="vinheta"></select>
+          <label>Vinheta entre os vídeos (opcional, fica guardada)</label>
+          <div class="yt-status" style="font-weight:500;font-size:14px"><span id="vinhetaInfo">Nenhuma</span></div>
+          <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap">
+            <button class="mini" id="btnVinheta">Enviar vinheta</button>
+            <button class="mini" id="btnTirarVinheta">Remover</button>
+          </div>
+          <input type="file" id="arqVinheta" accept="video/*" hidden>
+          <div class="barra" id="barraVinheta"><i></i></div>
           <label class="check"><input type="checkbox" id="embaralhar"><span>Embaralhar a ordem a cada início</span></label>
         </section>
         <section class="cartao">
@@ -461,10 +449,8 @@ function preencherForm(c) {
   ['rtmpUrl','horas','qualidade','modo','letreiro'].forEach(k => $(k).value = c[k]);
   ['modoTeste','embaralhar','usarLogo'].forEach(k => $(k).checked = c[k]);
   $('chaveInfo').textContent = c.chaveDefinida ? `(salva, termina em …${c.chaveFinal})` : '(não definida)';
-  const vin = $('vinheta'); const atual = c.vinheta;
-  vin.innerHTML = '<option value="">Nenhuma</option>' + estado.biblioteca.filter(v => v.status === 'pronto')
-    .map(v => `<option value="${v.id}">${esc(v.nome)}</option>`).join('');
-  vin.value = atual;
+  const vin = estado.biblioteca.find(v => v.id === c.vinheta);
+  $('vinhetaInfo').textContent = vin ? `${vin.nome} · ${vin.status === 'pronto' ? dur(vin.duracao) : vin.status}` : 'Nenhuma';
   $('logoPrev').style.display = c.temLogo ? 'block' : 'none';
   if (c.temLogo) $('logoPrev').src = '/api/logo?' + Date.now();
 }
@@ -480,25 +466,6 @@ function desenhar() {
   $('agoraSub').textContent = l.agora ? `tocando agora · faltam ${dur(l.agora.faltam)} · volta ${l.agora.volta}` + (l.reinicios ? ` · ${l.reinicios} reconexões` : '') : 'tocando agora';
   $('btnIniciar').disabled = l.ativa; $('btnParar').disabled = !l.ativa;
 
-  const porId = Object.fromEntries(b.map(v => [v.id, v]));
-  const pl = c.playlist.filter(id => porId[id]);
-  $('playlist').innerHTML = pl.length ? pl.map((id, i) => { const v = porId[id]; return `<li>
-      <span class="num">${i+1}</span><span class="nome" title="${esc(v.nome)}">${esc(v.nome)}</span>
-      ${v.status === 'pronto' ? `<span class="dur">${dur(v.duracao)}</span>` : `<span class="tag ${v.status}">${v.status}</span>`}
-      <button class="mini" onclick="mover(${i},-1)" ${i?'':'disabled'}>↑</button>
-      <button class="mini" onclick="mover(${i},1)" ${i<pl.length-1?'':'disabled'}>↓</button>
-      <button class="mini" onclick="tirar('${id}')">✕</button></li>`; }).join('')
-    : '<div class="vazio">Nenhum vídeo na playlist. Adicione da biblioteca abaixo.</div>';
-  const tot = pl.reduce((s, id) => s + (porId[id].duracao || 0), 0);
-  $('totalPlaylist').textContent = pl.length ? `${pl.length} vídeos · uma volta completa dura ${hms(tot)}` : '';
-
-  $('biblioteca').innerHTML = b.length ? b.slice().reverse().map(v => `<li>
-      <span class="nome" title="${esc(v.nome)}">${esc(v.nome)}</span>
-      <span class="tag ${v.status}" title="${esc(v.erro||'')}">${v.status}${v.status==='pronto' ? ' · ' + dur(v.duracao) : ''}</span>
-      ${c.playlist.includes(v.id) ? '' : `<button class="mini" onclick="incluir('${v.id}')">+ playlist</button>`}
-      <button class="mini" onclick="renomear('${v.id}')">✎</button>
-      <button class="mini" onclick="apagar('${v.id}')">🗑</button></li>`).join('')
-    : '<div class="vazio">Nenhum vídeo enviado ainda.</div>';
 
   desenharAgenda(); desenharYT(); desenharExtras();
   $('log').textContent = l.log.length ? l.log.slice().reverse().join('\n') : '—';
@@ -510,7 +477,7 @@ const dataHora = ms => new Date(ms).toLocaleString('pt-BR', { weekday:'short', d
 const hora = ms => new Date(ms).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
 const mesmoDia = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
 const paraInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
-let agEditando = null, agEscolhidos = new Set();
+let agEditando = null, agVideosAtuais = [], agPendentes = [];
 
 function desenharAgenda() {
   const { agenda, live: l, biblioteca: b } = estado;
@@ -524,7 +491,9 @@ function desenharAgenda() {
     const passada = a.fim <= agora;
     const tag = noAr ? '<span class="tag noar">no ar</span>' : passada ? '<span class="tag feita">concluída</span>'
       : (a.inicio <= agora ? (a.pulada ? '<span class="tag feita">encerrada por você</span>' : '<span class="tag erro">não iniciou — veja o registro</span>') : (a === prox ? '<span class="tag proxima">próxima</span>' : '<span class="tag">programada</span>'));
-    const vids = a.videos.length ? a.videos.map(id => nomes[id] || '(vídeo apagado)').join(', ') : 'playlist da transmissão';
+    const prep = a.videos.filter(id => { const v = b.find(x => x.id === id); return v && v.status !== 'pronto'; }).length;
+    const vids = a.videos.length ? `${a.videos.length} vídeo${a.videos.length > 1 ? 's' : ''}${prep ? ` (${prep} preparando)` : ''}: ` + a.videos.map(id => nomes[id] || '?').join(', ')
+      : (passada ? 'vídeos já apagados do servidor' : '⚠ nenhum vídeo — edite e envie os vídeos');
     const vis = { public: 'pública', unlisted: 'não listada', private: 'privada' }[a.visibilidade || 'public'];
     const ytInfo = a.ytErro ? `<span style="color:#ff8a80"> · YouTube: ${esc(a.ytErro)}</span>`
       : a.ytId ? ` · <a href="https://studio.youtube.com/video/${a.ytId}/livestreaming" target="_blank" style="color:var(--ouro)">abrir no YouTube Studio</a>` : '';
@@ -536,19 +505,49 @@ function desenharAgenda() {
       ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')">✎</button>`}
       <button class="mini" onclick="apagarAg('${a.id}')">🗑</button></li>`;
   }).join('') : '<div class="vazio">Nada programado ainda. Escolha início e fim acima e clique em Programar.</div>';
-  if ($('agFonte').value === 'escolher') desenharEscolha();
+  desenharVideosAg();
 }
 
-function desenharEscolha() {
-  const prontos = estado.biblioteca.filter(v => v.status === 'pronto');
-  const chave = prontos.map(v => v.id).join() + '|' + [...agEscolhidos].join();
-  if ($('agVideos').dataset.chave === chave) return;
-  $('agVideos').dataset.chave = chave;
-  $('agVideos').innerHTML = prontos.length ? prontos.map(v => `<label class="check"><input type="checkbox" class="ag" value="${v.id}" ${agEscolhidos.has(v.id) ? 'checked' : ''}
-      onchange="this.checked ? agEscolhidos.add(this.value) : agEscolhidos.delete(this.value); $('agVideos').dataset.chave=''"><span>${esc(v.nome)} <small style="color:var(--sub)">${dur(v.duracao)}</small></span></label>`).join('')
-    : '<div class="vazio">Nenhum vídeo pronto na biblioteca.</div>';
+// vídeos da live que está sendo programada: os já enviados (ids) e os escolhidos agora (arquivos)
+function desenharVideosAg() {
+  const b = estado ? estado.biblioteca : [];
+  const linhas = agVideosAtuais.map((id, i) => { const v = b.find(x => x.id === id) || { nome: '?', status: '—' };
+    return `<li><span class="num">${i + 1}</span><span class="nome">${esc(v.nome)}</span>
+      ${v.status === 'pronto' ? `<span class="dur">${dur(v.duracao)}</span>` : `<span class="tag ${v.status}">${v.status}</span>`}
+      <button class="mini" onclick="moverAg(${i},-1)" ${i ? '' : 'disabled'}>↑</button>
+      <button class="mini" onclick="moverAg(${i},1)" ${i < agVideosAtuais.length - 1 ? '' : 'disabled'}>↓</button>
+      <button class="mini" onclick="tirarVideoAg('${id}')">✕</button></li>`; })
+    .concat(agPendentes.map((f, i) => `<li><span class="num">${agVideosAtuais.length + i + 1}</span><span class="nome">${esc(f.name)}</span>
+      <span class="tag proxima">a enviar · ${(f.size / 1024 ** 2).toFixed(0)} MB</span>
+      <button class="mini" onclick="agPendentes.splice(${i},1);desenharVideosAg()">✕</button></li>`));
+  const html = linhas.join('') || '<div class="vazio">Nenhum vídeo escolhido ainda.</div>';
+  if ($('agVideosLista').dataset.html !== html) { $('agVideosLista').innerHTML = html; $('agVideosLista').dataset.html = html; }
 }
-$('agFonte').onchange = () => { $('agVideos').style.display = $('agFonte').value === 'escolher' ? 'block' : 'none'; $('agVideos').dataset.chave = ''; desenharEscolha(); };
+function moverAg(i, d) { [agVideosAtuais[i], agVideosAtuais[i + d]] = [agVideosAtuais[i + d], agVideosAtuais[i]]; desenharVideosAg(); }
+async function tirarVideoAg(id) {
+  if (!confirm('Tirar este vídeo da live e apagá-lo do servidor?')) return;
+  try { await api('/api/videos/' + id, { method: 'DELETE' }); agVideosAtuais = agVideosAtuais.filter(x => x !== id); desenharVideosAg(); atualizar(); } catch (e) { toast(e.message); }
+}
+function escolherVideosAg(files) { agPendentes.push(...[...files].filter(f => f.type.startsWith('video/') || /\.(mp4|mov|mkv|webm|m4v|avi)$/i.test(f.name))); desenharVideosAg(); }
+$('agSoltar').onclick = () => $('agArquivos').click();
+$('agArquivos').onchange = e => { escolherVideosAg(e.target.files); e.target.value = ''; };
+['dragover','dragenter'].forEach(ev => $('agSoltar').addEventListener(ev, e => { e.preventDefault(); $('agSoltar').classList.add('ativo'); }));
+['dragleave','drop'].forEach(ev => $('agSoltar').addEventListener(ev, e => { e.preventDefault(); $('agSoltar').classList.remove('ativo'); }));
+$('agSoltar').addEventListener('drop', e => escolherVideosAg(e.dataTransfer.files));
+
+// envia arquivos de vídeo com barra de progresso
+function enviarVideos(files, dono, barra) {
+  return new Promise((ok, falha) => {
+    const fd = new FormData(); files.forEach(f => fd.append('videos', f));
+    const x = new XMLHttpRequest(); x.open('POST', '/api/videos?dono=' + encodeURIComponent(dono));
+    barra.style.display = 'block';
+    x.upload.onprogress = e => barra.firstElementChild.style.width = (e.loaded / e.total * 100) + '%';
+    x.onload = () => { barra.style.display = 'none'; let j = {}; try { j = JSON.parse(x.responseText); } catch {}
+      x.status === 200 ? ok(j) : falha(new Error(j.erro || 'Falha no envio')); };
+    x.onerror = () => { barra.style.display = 'none'; falha(new Error('Falha no envio — verifique a internet')); };
+    x.send(fd);
+  });
+}
 
 $('agInicio').onchange = () => {   // sugere 1 hora de duração ao escolher o início
   if (!$('agInicio').value) return;
@@ -557,23 +556,23 @@ $('agInicio').onchange = () => {   // sugere 1 hora de duração ao escolher o i
 };
 
 function limparAg() {
-  agEditando = null; agEscolhidos = new Set();
+  agEditando = null; agVideosAtuais = []; agPendentes = [];
   ['agTitulo','agInicio','agFim','agDescricao'].forEach(k => $(k).value = '');
   try { $('agDescricao').value = localStorage.getItem('ultimaDescricao') || ''; $('agVisibilidade').value = localStorage.getItem('ultimaVisibilidade') || 'public'; } catch { $('agVisibilidade').value = 'public'; }
   agMiniArquivo = null; $('agMiniPrev').style.display = 'none';
-  $('agFonte').value = 'playlist'; $('agFonte').onchange();
+  desenharVideosAg();
   $('agSalvar').textContent = '+ Programar'; $('agCancelar').style.display = 'none';
 }
 $('agCancelar').onclick = limparAg;
 
 function editarAg(id) {
   const a = estado.agenda.find(x => x.id === id); if (!a) return;
-  agEditando = id; agEscolhidos = new Set(a.videos);
+  agEditando = id; agVideosAtuais = [...a.videos]; agPendentes = [];
   $('agTitulo').value = a.titulo; $('agInicio').value = paraInput(a.inicio); $('agFim').value = paraInput(a.fim);
   $('agDescricao').value = a.descricao || ''; $('agVisibilidade').value = a.visibilidade || 'public'; agMiniArquivo = null;
   $('agMiniPrev').style.display = a.temMiniatura ? 'block' : 'none';
   if (a.temMiniatura) $('agMiniPrev').src = `/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}`;
-  $('agFonte').value = a.videos.length ? 'escolher' : 'playlist'; $('agFonte').onchange();
+  desenharVideosAg();
   $('agSalvar').textContent = 'Salvar alteração'; $('agCancelar').style.display = '';
   $('agTitulo').scrollIntoView({ behavior:'smooth', block:'center' });
 }
@@ -581,13 +580,14 @@ function editarAg(id) {
 $('agSalvar').onclick = async () => {
   if (!$('agInicio').value || !$('agFim').value) return toast('Escolha a data e hora de início e de fim');
   const corpo = { titulo: $('agTitulo').value, inicio: new Date($('agInicio').value).getTime(), fim: new Date($('agFim').value).getTime(),
-    videos: $('agFonte').value === 'escolher' ? [...agEscolhidos] : [],
+    videos: [...agVideosAtuais],
     descricao: $('agDescricao').value, visibilidade: $('agVisibilidade').value };
-  if ($('agFonte').value === 'escolher' && !corpo.videos.length) return toast('Marque pelo menos um vídeo');
+  if (!corpo.videos.length && !agPendentes.length) return toast('Escolha pelo menos um vídeo para esta live');
   try {
     $('agSalvar').disabled = true;
     const r = await api('/api/agenda' + (agEditando ? '/' + agEditando : ''), { method: agEditando ? 'PUT' : 'POST', body: JSON.stringify(corpo) });
     let item = r.item;
+    if (agPendentes.length) { toast('Enviando os vídeos… não feche a página'); await enviarVideos(agPendentes, item.id, $('agBarra')); agPendentes = []; }
     if (agMiniArquivo) { const fd = new FormData(); fd.append('miniatura', agMiniArquivo);
       item = (await api(`/api/agenda/${item.id}/miniatura`, { method:'POST', body: fd })).item; }
     toast(item.ytErro ? 'Programada, mas o YouTube recusou: ' + item.ytErro : (agEditando ? 'Agendamento alterado' : 'Live programada'));
@@ -633,15 +633,6 @@ async function apagarAg(id) {
 async function atualizar() { try { estado = await api('/api/estado'); desenhar(); } catch (e) {} }
 setInterval(atualizar, 2000); atualizar();
 
-async function salvarPlaylist(pl) { await api('/api/config', { method:'POST', body: JSON.stringify({ playlist: pl }) }); atualizar(); }
-const listaAtual = () => estado.config.playlist.filter(id => estado.biblioteca.some(v => v.id === id));
-function mover(i, d) { const p = listaAtual(); [p[i], p[i+d]] = [p[i+d], p[i]]; salvarPlaylist(p); }
-function tirar(id) { salvarPlaylist(listaAtual().filter(x => x !== id)); }
-function incluir(id) { salvarPlaylist([...listaAtual(), id]); }
-async function renomear(id) { const v = estado.biblioteca.find(x => x.id === id); const n = prompt('Nome do vídeo:', v.nome);
-  if (n) { await api('/api/videos/' + id, { method:'PATCH', body: JSON.stringify({ nome: n }) }); atualizar(); } }
-async function apagar(id) { const v = estado.biblioteca.find(x => x.id === id);
-  if (confirm(`Apagar "${v.nome}" do servidor?`)) { await api('/api/videos/' + id, { method:'DELETE' }); atualizar(); } }
 
 document.querySelectorAll('section input:not(.ag), section select:not(.ag), section textarea').forEach(el => {
   el.addEventListener('focus', () => editando = true);
@@ -650,7 +641,7 @@ document.querySelectorAll('section input:not(.ag), section select:not(.ag), sect
 
 $('btnSalvar').onclick = async () => {
   const corpo = { rtmpUrl: $('rtmpUrl').value, horas: Number($('horas').value), qualidade: $('qualidade').value,
-    modo: $('modo').value, vinheta: $('vinheta').value, letreiro: $('letreiro').value,
+    modo: $('modo').value, letreiro: $('letreiro').value,
     modoTeste: $('modoTeste').checked, embaralhar: $('embaralhar').checked, usarLogo: $('usarLogo').checked };
   if ($('streamKey').value.trim()) corpo.streamKey = $('streamKey').value.trim();
   try {
@@ -661,31 +652,23 @@ $('btnSalvar').onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 
-$('btnIniciar').onclick = async () => { try { await api('/api/iniciar', { method:'POST' }); toast('Entrando ao vivo…'); atualizar(); } catch (e) { toast(e.message); } };
+$('btnIniciar').onclick = () => { irPara('agenda'); limparAg(); const t = Date.now();
+  $('agInicio').value = paraInput(t); $('agFim').value = paraInput(t + 3600e3);
+  $('agTitulo').focus(); toast('Escolha os vídeos e clique em Programar — começa na hora'); };
 $('btnParar').onclick = async () => { if (confirm('Encerrar a transmissão agora?')) { await api('/api/parar', { method:'POST' }); atualizar(); } };
 
-function enviar(files) {
-  if (!files.length) return;
-  const fd = new FormData(); [...files].forEach(f => fd.append('videos', f));
-  const x = new XMLHttpRequest(); x.open('POST', '/api/videos');
-  $('barra').style.display = 'block';
-  x.upload.onprogress = e => $('barra').firstElementChild.style.width = (e.loaded / e.total * 100) + '%';
-  x.onload = () => { $('barra').style.display = 'none'; toast(x.status === 200 ? 'Enviado! Preparando os vídeos…' : 'Falha no envio'); atualizar(); };
-  x.onerror = () => { $('barra').style.display = 'none'; toast('Falha no envio'); };
-  x.send(fd);
-}
-$('soltar').onclick = () => $('arquivos').click();
-$('arquivos').onchange = e => { enviar(e.target.files); e.target.value = ''; };
-['dragover','dragenter'].forEach(ev => $('soltar').addEventListener(ev, e => { e.preventDefault(); $('soltar').classList.add('ativo'); }));
-['dragleave','drop'].forEach(ev => $('soltar').addEventListener(ev, e => { e.preventDefault(); $('soltar').classList.remove('ativo'); }));
-$('soltar').addEventListener('drop', e => enviar(e.dataTransfer.files));
+$('btnVinheta').onclick = () => $('arqVinheta').click();
+$('arqVinheta').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; if (!f.length) return;
+  try { await enviarVideos(f, 'vinheta', $('barraVinheta')); toast('Vinheta enviada — preparando'); atualizar(); } catch (er) { toast(er.message); } };
+$('btnTirarVinheta').onclick = async () => { const id = estado.config.vinheta; if (!id) return;
+  try { await api('/api/videos/' + id, { method:'DELETE' }); toast('Vinheta removida'); atualizar(); } catch (er) { toast(er.message); } };
 
 $('btnLogo').onclick = () => $('arqLogo').click();
 $('arqLogo').onchange = async e => { const fd = new FormData(); fd.append('logo', e.target.files[0]);
   try { await api('/api/logo', { method:'POST', body: fd }); toast('Logo atualizada'); atualizar(); } catch (er) { toast(er.message); } e.target.value=''; };
 $('btnTirarLogo').onclick = async () => { await api('/api/logo', { method:'DELETE' }); toast('Logo removida'); atualizar(); };
 // ---------- navegação, tema e menu ----------
-const TITULOS = { inicio:'Início', agenda:'Agenda de lives', videos:'Vídeos', transmissao:'Transmissão', youtube:'YouTube', registro:'Registro' };
+const TITULOS = { inicio:'Início', agenda:'Agenda de lives', transmissao:'Transmissão', youtube:'YouTube', registro:'Registro' };
 function irPara(v) {
   if (!TITULOS[v]) v = 'inicio';
   document.querySelectorAll('nav.menu button').forEach(b => b.classList.toggle('ativo', b.dataset.vista === v));
@@ -721,9 +704,8 @@ function desenharExtras() {
   $('aro').setAttribute('stroke-dasharray', `${(frac * 553).toFixed(1)} 600`);
   const futuras = agenda.filter(a => a.fim > agora);
   $('contAgenda').textContent = futuras.length; $('contAgenda').style.display = futuras.length ? '' : 'none';
-  $('contVideos').textContent = b.length; $('contVideos').style.display = b.length ? '' : 'none';
-  const pl = c.playlist.filter(id => b.some(v => v.id === id));
-  $('resumoVideos').textContent = pl.length + (pl.length === 1 ? ' vídeo' : ' vídeos');
+  const daLive = l.ativa ? (agenda.find(a => a.id === l.agendamento) || { videos: [] }).videos.length : 0;
+  $('resumoVideos').textContent = l.ativa ? daLive + (daLive === 1 ? ' vídeo' : ' vídeos') : '—';
   $('proximasInicio').innerHTML = futuras.slice(0, 4).map(a => {
     const noAr = l.ativa && l.agendamento === a.id;
     return `<li>${a.temMiniatura ? `<img class="ag-thumb" src="/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}" alt="">` : '<span class="ag-thumb vazia">✝</span>'}
