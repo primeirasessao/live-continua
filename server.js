@@ -578,6 +578,26 @@ app.put('/api/agenda/:id', async (req, res) => {
   setTimeout(conferirAgenda, 500);
   res.json({ ok: true, item });
 });
+// antecipa uma live programada: começa agora (o fim pode mudar junto)
+app.post('/api/agenda/:id/agora', async (req, res) => {
+  const item = agenda.find(a => a.id === req.params.id);
+  if (!item) return res.status(404).json({ erro: 'Agendamento não encontrado' });
+  if (live.ativa) return res.status(400).json({ erro: live.agendamento === item.id ? 'Esta live já está no ar.' : 'Já tem uma live no ar. Encerre-a primeiro.' });
+  if (iniciando) return res.status(400).json({ erro: 'Uma live está entrando no ar neste momento. Aguarde.' });
+  const dela = biblioteca.filter(v => item.videos.includes(v.id));
+  if (dela.some(v => v.status !== 'pronto' && v.status !== 'erro')) return res.status(400).json({ erro: 'Os vídeos ainda estão sendo preparados. Tente de novo em instantes.' });
+  if (!dela.some(v => v.status === 'pronto')) return res.status(400).json({ erro: 'Esta live não tem vídeo pronto. Edite e envie o vídeo.' });
+  // uma live que você encerrou antes da hora não segura mais o horário dela
+  const agora = Date.now(), paradas = agenda.filter(a => a !== item && a.pulada && a.inicio < agora && a.fim > agora).map(a => [a, a.fim]);
+  paradas.forEach(([a]) => { a.fim = agora; });
+  const v = validarAgendamento({ ...item, inicio: agora, fim: Number((req.body || {}).fim) || item.fim }, item.id);
+  if (v.erro) { paradas.forEach(([a, fim]) => { a.fim = fim; }); return res.status(400).json(v); }
+  Object.assign(item, v); delete item.pulada; agenda.sort((a, b) => a.inicio - b.inicio); salvarAgenda();
+  registrar(`Entrando no ar agora, antes do horário: “${item.titulo}”, até ${quando(item.fim)}`);
+  await sincronizarYouTube(item);
+  conferirAgenda();
+  res.json({ ok: true, item });
+});
 app.delete('/api/agenda/:id', (req, res) => {
   const item = agenda.find(a => a.id === req.params.id);
   if (!item) return res.status(404).json({ erro: 'Agendamento não encontrado' });

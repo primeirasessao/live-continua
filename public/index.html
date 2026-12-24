@@ -178,7 +178,23 @@
   .ag-quando{font-variant-numeric:tabular-nums;font-weight:700;min-width:220px}
   .ag-quando small{display:block;color:var(--sub);font-weight:400}
   .ag-lista li{flex-wrap:wrap}
-  @media(max-width:760px){.ag-quando{min-width:0}}
+  .ag-lista li{flex-wrap:wrap}
+  .li-acoes{flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+  .li-acoes .entrar{color:var(--acento)}
+  @media(max-width:760px){.ag-quando{min-width:0;flex:1}.ag-lista .nome{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}.li-acoes{justify-content:flex-start}}
+  dialog{border:0;border-radius:30px;background:var(--bg);color:var(--txt);padding:26px;width:min(1180px,94vw);max-height:92vh;overflow:auto;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  dialog.pequeno{width:min(480px,94vw)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  dialog h3{margin:0;font-size:21px;line-height:1.25;overflow-wrap:anywhere}
+  .pv-topo{display:flex;align-items:flex-start;gap:16px;justify-content:space-between}
+  .pv-topo small,.pv-nota{color:var(--sub);font-size:13.5px;line-height:1.5}
+  .pv-grade{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);gap:20px;margin-top:4px}
+  .pv-grade .av-video img{width:100%;height:100%;object-fit:cover;display:block}
+  .pv-chat{margin-top:14px;border-radius:22px;overflow:hidden;box-shadow:var(--in);min-height:380px;display:grid;place-items:center;text-align:center;color:var(--sub);font-size:14px}
+  .pv-chat iframe{width:100%;height:100%;border:0;display:block}.pv-chat p{padding:20px;margin:0}
+  .pv-desc{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.55;border-radius:20px;box-shadow:var(--in);padding:16px 18px;margin:10px 0 0;max-height:220px;overflow:auto}
+  .pv-pe{display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap;margin-top:22px}
+  @media(max-width:860px){.pv-grade{grid-template-columns:1fr}dialog{padding:20px}}
 
   .al-previa{display:block;width:100%;aspect-ratio:620/168;object-fit:contain;border-radius:20px;background:linear-gradient(135deg,#55606b,#2c3239)}
   /* programação */
@@ -588,6 +604,20 @@
     </div>
   </main>
 </div>
+<dialog id="dlgPrevia" aria-labelledby="pvTitulo">
+  <div class="pv-topo"><div><h3 id="pvTitulo"></h3><small id="pvQuando"></small></div><button class="mini" id="pvFechar">Fechar</button></div>
+  <div class="pv-grade"><div><div class="av-video" id="pvVideo"></div></div><div class="pv-chat" id="pvChat"></div></div>
+  <p class="pv-nota" id="pvNota"></p>
+  <div class="rotulo" style="margin:18px 0 0">Descrição no YouTube</div>
+  <div class="pv-desc" id="pvDesc"></div>
+</dialog>
+<dialog id="dlgAgora" class="pequeno" aria-labelledby="agoraTitulo">
+  <h3>Entrar no ar agora?</h3>
+  <p id="agoraTitulo" style="font-weight:700;margin:12px 0 6px"></p>
+  <p class="pv-nota" id="agoraNota" style="margin:0 0 16px"></p>
+  <label for="agoraFim">Termina em</label><input type="datetime-local" id="agoraFim">
+  <div class="pv-pe"><button id="agoraNao">Cancelar</button><button class="primario" id="agoraSim">Entrar no ar</button></div>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -666,8 +696,10 @@ function desenharAgenda() {
       <span class="ag-quando">${dataHora(a.inicio)} → ${mesmoDia(a.inicio, a.fim) ? hora(a.fim) : dataHora(a.fim)}<small>${hms((a.fim - a.inicio) / 1000)} · ${vis}</small></span>
       <span class="nome" title="${esc(vids)}"><b>${esc(a.titulo)}</b><br><small style="color:var(--sub)">${esc(vids)}${ytInfo}</small></span>
       ${tag}
-      ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')">✎</button>`}
-      <button class="mini" onclick="apagarAg('${a.id}')">🗑</button></li>`;
+      <span class="li-acoes">
+      ${passada || noAr ? '' : `<button class="mini" onclick="previaAg('${a.id}')">Ver prévia</button><button class="mini entrar" onclick="agoraAg('${a.id}')">Entrar no ar agora</button>`}
+      ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')" title="Editar" aria-label="Editar">✎</button>`}
+      <button class="mini" onclick="apagarAg('${a.id}')" title="Remover" aria-label="Remover">🗑</button></span></li>`;
   }).join('') : '<div class="vazio">Nada programado ainda. Escolha início e fim acima e clique em Programar.</div>';
   desenharVideosAg();
 }
@@ -788,6 +820,46 @@ $('ytConectar').onclick = () => { location.href = '/oauth/conectar'; };
 $('ytDesconectar').onclick = async () => { if (confirm('Desconectar o canal do YouTube? As próximas lives usarão a chave padrão.')) { await api('/api/youtube/desconectar', { method:'POST' }); atualizar(); } };
 { const m = new URLSearchParams(location.search).get('yt'); if (m) { setTimeout(() => toast(m), 400); history.replaceState(null, '', '/#youtube'); } }
 
+// prévia: mostra a página da live como o YouTube já a tem, sem transmitir nada
+function previaAg(id) {
+  const a = estado.agenda.find(x => x.id === id); if (!a) return;
+  const quadro = (src, t) => `<iframe src="${src}" title="${t}" allow="encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+  const capa = a.temMiniatura ? `<img src="/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}" alt="Capa da live">` : '<p>Esta live está sem capa. Edite e escolha uma miniatura.</p>';
+  const privada = a.visibilidade === 'private', yt = a.ytId && !privada;
+  $('pvTitulo').textContent = a.titulo;
+  $('pvQuando').textContent = `${dataHora(a.inicio)} → ${dataHora(a.fim)} · ${{ public:'pública', unlisted:'não listada', private:'privada' }[a.visibilidade || 'public']}`;
+  $('pvVideo').innerHTML = yt ? quadro(`https://www.youtube.com/embed/${a.ytId}?playsinline=1`, 'Capa da live no YouTube') : capa;
+  $('pvChat').innerHTML = yt ? quadro(`https://www.youtube.com/live_chat?v=${a.ytId}&embed_domain=${location.hostname}`, 'Chat da live')
+    : `<p>${privada ? 'O YouTube não mostra o chat de uma live privada dentro de outro site.' : 'O chat aparece quando a live estiver criada no YouTube.'}</p>`;
+  $('pvNota').textContent = yt ? 'É assim que a live está no YouTube agora. Nada está sendo transmitido.'
+    : privada ? 'Live privada: aqui aparece a capa salva no app. Nada está sendo transmitido.' : 'Esta live ainda não está no YouTube: aqui aparece a capa salva no app. Nada está sendo transmitido.';
+  $('pvDesc').textContent = a.descricao || 'Sem descrição.';
+  $('dlgPrevia').showModal();
+}
+$('pvFechar').onclick = () => $('dlgPrevia').close();
+$('dlgPrevia').onclick = e => { if (e.target === $('dlgPrevia')) $('dlgPrevia').close(); };
+$('dlgPrevia').onclose = () => { $('pvVideo').innerHTML = $('pvChat').innerHTML = ''; };
+
+let agoraId = null;
+function agoraAg(id) {
+  const a = estado.agenda.find(x => x.id === id); if (!a) return;
+  if (estado.live.ativa) return toast('Já tem uma live no ar. Encerre-a primeiro.');
+  agoraId = id;
+  $('agoraTitulo').textContent = a.titulo;
+  $('agoraNota').textContent = `Ela começa a transmitir em instantes, ${{ public:'e o público já poderá assistir', unlisted:'e quem tiver o link já poderá assistir', private:'só para você' }[a.visibilidade || 'public']}.` + (a.inicio > Date.now() ? ` Não haverá outra em ${dataHora(a.inicio)}: é esta mesma live, antecipada.` : '');
+  $('agoraFim').value = paraInput(a.fim);
+  $('dlgAgora').showModal();
+}
+$('agoraNao').onclick = () => $('dlgAgora').close();
+$('agoraSim').onclick = async () => {
+  const fim = new Date($('agoraFim').value).getTime();
+  if (!fim || fim <= Date.now()) return toast('Escolha um horário de término no futuro');
+  $('agoraSim').disabled = true;
+  try { await api(`/api/agenda/${agoraId}/agora`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ fim }) });
+    $('dlgAgora').close(); toast('Entrando no ar…'); irPara('aovivo'); atualizar(); }
+  catch (e) { $('dlgAgora').close(); toast(e.message); }
+  $('agoraSim').disabled = false;
+};
 async function apagarAg(id) {
   const a = estado.agenda.find(x => x.id === id);
   const noAr = estado.live.ativa && estado.live.agendamento === id;
