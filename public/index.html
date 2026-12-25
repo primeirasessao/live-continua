@@ -177,6 +177,13 @@
   .ag-thumb.vazia{display:grid;place-items:center;color:var(--sub2);font-size:10.5px;box-shadow:var(--inS);background:none;text-align:center;line-height:1.2}
   .ag-quando{font-variant-numeric:tabular-nums;font-weight:700;min-width:220px}
   .ag-quando small{display:block;color:var(--sub);font-weight:400}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+  .esp-num{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.esp-num b{font-size:38px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}.esp-num span{color:var(--sub);font-size:14px}
+  .esp-barra{display:flex;gap:2px;height:14px;border-radius:7px;box-shadow:var(--inS);overflow:hidden;margin:18px 0 14px}.esp-barra i{height:100%;min-width:0}
+  .esp-barra .v,.esp-leg .v{background:var(--acento)}.esp-barra .o,.esp-leg .o{background:var(--ouro)}
+  .esp-leg{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--sub);font-size:13px}.esp-leg b{color:var(--txt)}
+  .esp-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.esp-leg i:not([class]){box-shadow:inset 0 0 0 1.5px var(--sub2)}
+  .esp-nota{color:var(--sub);font-size:13px;line-height:1.5;margin:12px 0 0}.esp-nota.cheio{color:var(--erro);font-weight:700}
   .ag-lista li{flex-wrap:wrap}
   .ag-lista li.no-ar{padding:18px 20px;box-shadow:var(--upS);outline:3px solid #F0493A;outline-offset:-1px;background:color-mix(in srgb,#F0493A 9%,var(--bg))}
   .ag-lista li.no-ar .ag-thumb{height:84px}.ag-lista li.no-ar .nome{font-size:17px}.ag-lista li.no-ar .nome small{font-size:13px}
@@ -351,7 +358,14 @@
           <button class="mini" style="margin-top:18px" onclick="limparAg();irPara('agendar')">+ Agendar live</button>
         </section>
       </div>
-      <div class="grade g2">
+      <div class="grade g3">
+        <section class="cartao">
+          <p class="rotulo">Espaço utilizado</p>
+          <div class="esp-num"><b id="espPct">—</b><span id="espDe"></span></div>
+          <div class="esp-barra" id="espBarra" role="img"><i class="v"></i><i class="o"></i></div>
+          <div class="esp-leg"><span><i class="v"></i>Vídeos <b id="espVideos">—</b></span><span><i class="o"></i>Sistema <b id="espSistema">—</b></span><span><i></i>Livre <b id="espLivre">—</b></span></div>
+          <p class="esp-nota" id="espNota"></p>
+        </section>
         <section class="cartao">
           <p class="rotulo">YouTube</p>
           <div class="yt-status"><span class="yt-ponto" id="ytPontoInicio"></span><span id="ytTextoInicio">Não conectado</span></div>
@@ -441,6 +455,7 @@
         <label>Vídeos desta live <small style="color:var(--sub2)">— giram em loop na ordem abaixo e são apagados do servidor quando a live termina</small></label>
         <div class="soltar" id="agSoltar" style="margin-bottom:14px;padding:22px"><svg class="ic"><use href="#i-nuvem"/></svg><br><b>Arraste os vídeos aqui</b> ou clique para escolher<br><small>MP4, MOV… · padronizados em 1080p · até 8 GB por envio</small>
           <div class="barra" id="agBarra"><i></i></div></div>
+        <p class="esp-nota" id="espAgendar" style="margin:0 0 14px"></p>
         <input type="file" id="agArquivos" accept="video/*" multiple hidden>
         <ul id="agVideosLista"></ul>
         <div class="ag-form2">
@@ -1057,8 +1072,21 @@ function desenharAlertas() {
   $('alUltimos').innerHTML = listaAlertas(a.ultimos, 8);
 }
 
+const gb = b => (b < 1e8 ? Math.round(b / 1e6) + ' MB' : (b / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: b < 1e10 ? 1 : 0 }) + ' GB');
+function desenharEspaco() {
+  const e = estado.espaco; if (!e) { $('espNota').textContent = 'Não consegui medir o espaço do servidor.'; return; }
+  const cap = e.usado + e.livre, pct = e.pct < 1 ? 'menos de 1%' : Math.round(e.pct) + '%', cheio = e.pct >= 85, sis = Math.max(0, e.usado - e.videos);
+  $('espPct').textContent = pct; $('espDe').textContent = `${gb(e.usado)} de ${gb(cap)}`;
+  const [v, o] = $('espBarra').children; v.style.width = e.videos / cap * 100 + '%'; o.style.width = sis / cap * 100 + '%';
+  $('espBarra').setAttribute('aria-label', `${pct} do espaço utilizado`);
+  $('espVideos').textContent = gb(e.videos); $('espSistema').textContent = gb(sis); $('espLivre').textContent = gb(e.livre);
+  const cabe = e.horasLivres ? ` Cabem mais cerca de ${Math.floor(e.horasLivres).toLocaleString('pt-BR')} h de vídeo.` : '';
+  $('espNota').textContent = cheio ? 'Espaço quase cheio: apague lives antigas ou envie vídeos menores.' : 'Os vídeos saem sozinhos quando a live termina.' + cabe;
+  $('espAgendar').textContent = `Espaço do servidor: ${pct} utilizado, ${gb(e.livre)} livres.` + (cheio ? ' Quase cheio.' : '');
+  $('espNota').classList.toggle('cheio', cheio); $('espAgendar').classList.toggle('cheio', cheio);
+}
 function desenharExtras() {
-  desenharAlertas(); desenharAoVivo(); desenharProgramacao(false);
+  desenharEspaco(); desenharAlertas(); desenharAoVivo(); desenharProgramacao(false);
   const { live: l, agenda, biblioteca: b, config: c, youtube: y } = estado;
   const agora = Date.now();
   $('pontoMenu').className = 'ponto' + (l.ativa && !l.semSinal ? ' on' : '');

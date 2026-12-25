@@ -439,7 +439,23 @@ const configPublica = () => {
   return { ...resto, chaveDefinida: !!streamKey, chaveFinal: streamKey ? streamKey.slice(-4) : '', temLogo: fs.existsSync(F.logo) };
 };
 
+// ---------- espaço do servidor ----------
+let espaco = null, espacoEm = 0;
+function medirEspaco() {
+  if (espaco && Date.now() - espacoEm < 20e3) return espaco;
+  espacoEm = Date.now();
+  try {
+    const d = fs.statfsSync(DATA), total = d.blocks * d.bsize, livre = d.bavail * d.bsize, usado = (d.blocks - d.bfree) * d.bsize;
+    let videos = 0;
+    for (const p of [DIR.originais, DIR.prontos]) for (const f of fs.readdirSync(p)) { try { videos += fs.statSync(path.join(p, f)).size; } catch { /* apagado agora mesmo */ } }
+    const segundos = biblioteca.filter(v => v.status === 'pronto').reduce((s, v) => s + (v.duracao || 0), 0);
+    espaco = { total, usado, livre, videos, pct: usado / (usado + livre) * 100, horasLivres: segundos && videos ? livre / (videos / segundos) / 3600 : null };
+  } catch { espaco = null; }
+  return espaco;
+}
+
 app.get('/api/estado', (req, res) => res.json({
+  espaco: medirEspaco(),
   config: configPublica(),
   biblioteca,
   live: {
