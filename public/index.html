@@ -178,7 +178,13 @@
   .ag-quando{font-variant-numeric:tabular-nums;font-weight:700;min-width:220px}
   .ag-quando small{display:block;color:var(--sub);font-weight:400}
   .ag-lista li{flex-wrap:wrap}
-  .ag-lista li{flex-wrap:wrap}
+  .ag-lista li.no-ar{padding:18px 20px;box-shadow:var(--upS);outline:3px solid #F0493A;outline-offset:-1px;background:color-mix(in srgb,#F0493A 9%,var(--bg))}
+  .ag-lista li.no-ar .ag-thumb{height:84px}.ag-lista li.no-ar .nome{font-size:17px}.ag-lista li.no-ar .nome small{font-size:13px}
+  .ag-lista li.ag-sep{box-shadow:none;padding:12px 4px 0;font-size:12px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--sub)}
+  .tag.vivo{background:#F0493A;color:#111;font-weight:800;font-size:12.5px;padding:7px 13px;border-radius:16px;display:inline-flex;align-items:center;gap:8px}
+  .tag.vivo i{width:8px;height:8px;border-radius:50%;background:#111;animation:pisca 1.4s infinite}
+  .ag-andamento{flex:1 1 240px;margin-right:10px;display:flex;align-items:center;gap:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+  .barra-ar{flex:1;height:8px;border-radius:4px;box-shadow:var(--inS);overflow:hidden}.barra-ar i{display:block;height:100%;background:#F0493A;border-radius:4px}
   .li-acoes{flex-basis:100%;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
   .li-acoes .entrar{color:var(--acento)}
   @media(max-width:760px){.ag-quando{min-width:0;flex:1}.ag-lista .nome{flex-basis:100%;white-space:normal;overflow-wrap:anywhere}.li-acoes{justify-content:flex-start}}
@@ -680,10 +686,15 @@ function desenharAgenda() {
   const prox = agenda.find(a => a.inicio > agora);
   $('proxima').textContent = prox ? dataHora(prox.inicio) : '—';
   $('proximaSub').textContent = prox ? 'próxima: ' + prox.titulo : 'próxima live programada';
-  $('agLista').innerHTML = agenda.length ? agenda.map(a => {
+  // no ar primeiro; depois as próximas, da mais perto para a mais distante; as que já passaram ficam no fim
+  const grupo = a => (l.ativa && l.agendamento === a.id ? 0 : a.fim > agora ? 1 : 2);
+  const ordem = [...agenda].sort((x, y) => grupo(x) - grupo(y) || (grupo(x) === 2 ? y.inicio - x.inicio : x.inicio - y.inicio));
+  let anterior = -1;
+  $('agLista').innerHTML = agenda.length ? ordem.map(a => {
+    const g = grupo(a), titulo = g !== anterior && g > 0 && (g === 2 || anterior === 0) ? `<li class="ag-sep">${g === 1 ? 'Próximas' : 'Já realizadas'}</li>` : ''; anterior = g;
     const noAr = l.ativa && l.agendamento === a.id;
     const passada = a.fim <= agora;
-    const tag = noAr ? '<span class="tag noar">no ar</span>' : passada ? '<span class="tag feita">concluída</span>'
+    const tag = noAr ? (l.semSinal ? '<span class="tag erro">sem sinal — tentando</span>' : `<span class="tag noar vivo"><i></i>AO VIVO AGORA</span>`) : passada ? '<span class="tag feita">concluída</span>'
       : (a.inicio <= agora ? (a.pulada ? '<span class="tag feita">encerrada por você</span>' : (prepAg(a) ? '<span class="tag proxima">preparando vídeos — já entra no ar</span>' : '<span class="tag erro">não iniciou — veja o registro</span>')) : (a === prox ? '<span class="tag proxima">próxima</span>' : '<span class="tag">programada</span>'));
     const prep = a.videos.filter(id => { const v = b.find(x => x.id === id); return v && v.status !== 'pronto'; }).length;
     const vids = a.videos.length ? `${a.videos.length} vídeo${a.videos.length > 1 ? 's' : ''}${prep ? ` (${prep} preparando)` : ''}: ` + a.videos.map(id => nomes[id] || '?').join(', ')
@@ -691,12 +702,14 @@ function desenharAgenda() {
     const vis = { public: 'pública', unlisted: 'não listada', private: 'privada' }[a.visibilidade || 'public'];
     const ytInfo = a.ytErro ? `<span style="color:#ff8a80"> · YouTube: ${esc(a.ytErro)}</span>`
       : a.ytId ? ` · <a href="https://studio.youtube.com/video/${a.ytId}/livestreaming" target="_blank" style="color:var(--ouro)">abrir no YouTube Studio</a>` : '';
-    return `<li class="${passada ? 'passada' : ''}">
+    return `${titulo}<li class="${noAr ? 'no-ar' : passada ? 'passada' : ''}">
       ${a.temMiniatura ? `<img class="ag-thumb" src="/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}" alt="">` : '<span class="ag-thumb vazia">sem miniatura</span>'}
       <span class="ag-quando">${dataHora(a.inicio)} → ${mesmoDia(a.inicio, a.fim) ? hora(a.fim) : dataHora(a.fim)}<small>${hms((a.fim - a.inicio) / 1000)} · ${vis}</small></span>
       <span class="nome" title="${esc(vids)}"><b>${esc(a.titulo)}</b><br><small style="color:var(--sub)">${esc(vids)}${ytInfo}</small></span>
       ${tag}
       <span class="li-acoes">
+      ${noAr ? `<span class="ag-andamento"><span class="barra-ar"><i style="width:${Math.min(100, Math.max(1, (agora - a.inicio) / (a.fim - a.inicio) * 100)).toFixed(1)}%"></i></span><small>termina em ${hms((a.fim - agora) / 1000)}</small></span>` : ''}
+      ${noAr ? `<button class="mini entrar" onclick="irPara('aovivo')">Acompanhar</button>` : ''}
       ${passada || noAr ? '' : `<button class="mini" onclick="previaAg('${a.id}')">Ver prévia</button><button class="mini entrar" onclick="agoraAg('${a.id}')">Entrar no ar agora</button>`}
       ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')" title="Editar" aria-label="Editar">✎</button>`}
       <button class="mini" onclick="apagarAg('${a.id}')" title="Remover" aria-label="Remover">🗑</button></span></li>`;
