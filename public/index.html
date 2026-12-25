@@ -1081,7 +1081,7 @@ function desenharEspaco() {
   $('espBarra').setAttribute('aria-label', `${pct} do espaço utilizado`);
   $('espVideos').textContent = gb(e.videos); $('espSistema').textContent = gb(sis); $('espLivre').textContent = gb(e.livre);
   const cabe = e.horasLivres ? ` Cabem mais cerca de ${Math.floor(e.horasLivres).toLocaleString('pt-BR')} h de vídeo.` : '';
-  $('espNota').textContent = cheio ? 'Espaço quase cheio: apague lives antigas ou envie vídeos menores.' : 'Os vídeos saem sozinhos quando a live termina.' + cabe;
+  $('espNota').textContent = cheio ? 'Espaço quase cheio: tire vídeos de lives programadas ou envie arquivos menores.' : 'Os vídeos saem sozinhos quando a live termina.' + cabe;
   $('espAgendar').textContent = `Espaço do servidor: ${pct} utilizado, ${gb(e.livre)} livres.` + (cheio ? ' Quase cheio.' : '');
   $('espNota').classList.toggle('cheio', cheio); $('espAgendar').classList.toggle('cheio', cheio);
 }
