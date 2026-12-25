@@ -246,11 +246,12 @@
 
   /* celular: menu vira gaveta */
   .so-celular{display:none}
-  .veu{position:fixed;inset:0;background:rgba(0,0,0,.25);z-index:30;display:none}
+  .veu{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:30;display:none}
   @media(max-width:860px){
     .app,.recolhido .app{grid-template-columns:1fr}
-    aside{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:40;transform:translateX(-105%);transition:transform .25s;box-shadow:var(--up)}
-    .menu-aberto aside{transform:none}
+    aside{position:fixed;inset:0 auto 0 0;height:100dvh;width:min(300px,86vw);z-index:40;background:var(--bg);overflow-y:auto;overflow-x:hidden;transform:translateX(-105%);transition:transform .25s;box-shadow:none}
+    .menu-aberto aside{transform:none;box-shadow:8px 0 40px rgba(0,0,0,.35)}
+    .menu-aberto body{overflow:hidden}
     .recolhido aside .marca div,.recolhido nav.menu span,.recolhido nav.menu .cont,.recolhido .pe-menu .txt{display:revert}
     .recolhido nav.menu button,.recolhido nav.menu .grupo>button,.recolhido nav.menu .sub button{justify-content:flex-start;padding:0 16px;width:auto;margin:0}.recolhido nav.menu .seta{display:block}.recolhido .sub{margin-left:20px}
     .so-celular{display:grid}
