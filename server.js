@@ -47,7 +47,7 @@ const PADRAO = {
   vinheta: '',           // id de um vídeo da biblioteca tocado entre os demais
   letreiro: '',
   usarLogo: true,
-  alertas: { inscrito: true, membro: true, superchat: true, mensagem: true, marco: true, posicao: 'topo' }, // cartões sobre o vídeo
+  alertas: { inscrito: true, membro: true, superchat: true, mensagem: true, marco: true, curtida: true, posicao: 'topo' }, // cartões sobre o vídeo
   modoTeste: false,      // grava em arquivo em vez de enviar ao YouTube
 };
 let config = { ...PADRAO, ...ler(F.config, {}) };
@@ -169,7 +169,7 @@ setInterval(async () => {
   audiencia.em = Date.now();
   try {
     const r = await yt.audiencia(ytId);
-    historico.audiencia(ytId, r);
+    historico.audiencia(ytId, r); if (r) alertas.curtidas(ytId, r.curtidas);
     if (r && audiencia.ytId === ytId) Object.assign(audiencia, r, { pico: Math.max(audiencia.pico, r.assistindo || 0) });
   } catch (e) { console.log('Audiência: ' + e.message); }
 }, 5000);
@@ -517,7 +517,7 @@ app.post('/api/config', (req, res) => {
   for (const k of ['rtmpUrl', 'qualidade', 'modo', 'vinheta', 'letreiro']) if (typeof b[k] === 'string') config[k] = b[k].trim();
   for (const k of ['embaralhar', 'usarLogo', 'modoTeste']) if (typeof b[k] === 'boolean') config[k] = b[k];
   if (b.alertas && typeof b.alertas === 'object') {
-    for (const k of ['inscrito', 'membro', 'superchat', 'mensagem', 'marco']) if (typeof b.alertas[k] === 'boolean') config.alertas[k] = b.alertas[k];
+    for (const k of ['inscrito', 'membro', 'superchat', 'mensagem', 'marco', 'curtida']) if (typeof b.alertas[k] === 'boolean') config.alertas[k] = b.alertas[k];
     if (['topo', 'base'].includes(b.alertas.posicao)) config.alertas.posicao = b.alertas.posicao;
   }
   if (b.horas !== undefined) config.horas = Math.max(0, Number(b.horas) || 0);
@@ -693,6 +693,7 @@ app.get('/api/agenda/:id/miniatura', (req, res) => {
 
 // ---------- alertas: prévia e teste ----------
 const EXEMPLOS = {
+  curtida: { tipo: 'curtida', quantos: 1, detalhe: '128 pessoas já curtiram' },
   inscrito: { tipo: 'inscrito', nome: 'Maria Aparecida', detalhe: 'Que alegria ter você aqui!' },
   membro: { tipo: 'membro', nome: 'João Batista', detalhe: 'Nível Apóstolo' },
   superchat: { tipo: 'superchat', nome: 'Ana Clara', valor: 'R$ 20,00', mensagem: 'Que Deus abençoe este canal! Rezem pela minha família 🙏', detalhe: 'Deus abençoe sua generosidade!' },

@@ -90,6 +90,17 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
     return 60;
   }
 
+  // o YouTube informa só o total de curtidas, uma vez por minuto; comemora quando ele passa do maior já visto
+  function curtidas(ytId, total) {
+    if (total === null || total === undefined) return;
+    if (!d.curtidas || d.curtidas.id !== ytId) { d.curtidas = { id: ytId, max: total }; return salvar(); }
+    const n = total - d.curtidas.max; if (n <= 0) return;
+    d.curtidas.max = total; salvar();
+    const t = total.toLocaleString('pt-BR');
+    evento({ tipo: 'curtida', nome: n === 1 ? '+1 curtida' : `+${n} curtidas`, rotulo: `total: ${t}` });
+    if (quer('curtida')) mostrar({ tipo: 'curtida', quantos: n, detalhe: total === 1 ? 'A primeira desta live!' : `${t} pessoas já curtiram` });
+  }
+
   function repetir(nome, tarefa) {
     let ultimoErro = '';
     const rodar = async () => {
@@ -108,5 +119,5 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
   }
   repetir('chat', lerChat);
   repetir('inscritos', lerInscritos);
-  return { ultimos: () => d.ultimos, checagem: () => d.checagem || null, verificar: consultarInscritos };
+  return { ultimos: () => d.ultimos, checagem: () => d.checagem || null, verificar: consultarInscritos, curtidas };
 };

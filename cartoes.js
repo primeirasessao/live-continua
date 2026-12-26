@@ -15,6 +15,7 @@ const TIPOS = {
   inscrito: { cor: '#D9483B', rotulo: 'NOVO INSCRITO', segundos: 7 },
   membro: { cor: '#2F8A5A', rotulo: 'NOVO MEMBRO', segundos: 9 },
   superchat: { cor: '#B8862E', rotulo: 'SUPER CHAT', segundos: 12 },
+  curtida: { cor: '#E2382C', rotulo: 'CURTIDA', segundos: 5, anima: true },
 };
 const limpo = t => String(t || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -77,7 +78,42 @@ async function desenhar(a, k = 1) {
   return c;
 }
 
-const previa = async a => (await desenhar(a, 2)).encode('png');
+// curtida: animada quadro a quadro. O YouTube só informa o total, então não há nome de quem curtiu
+const elast = t => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(2, -8 * t) * Math.cos(t * 10));
+function coracao(x, r, claro) { // coração de papel dobrado, em facetas
+  const f = (pts, cor) => { x.fillStyle = cor; x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a * r, b * r) : x.moveTo(a * r, b * r))); x.closePath(); x.fill(); x.strokeStyle = cor; x.lineWidth = .8; x.stroke(); };
+  const c = claro ? ['#FF8A7D', '#FF6F61', '#F25546', '#FFA69B'] : ['#F4584A', '#E2382C', '#B92419', '#FF7F71'];
+  f([[0, -.42], [-.3, -.82], [-.72, -.86], [-.5, -.3]], c[3]); f([[-.72, -.86], [-1, -.48], [-.96, -.08], [-.5, -.3]], c[0]);
+  f([[0, -.42], [-.5, -.3], [0, .95]], c[0]); f([[-.5, -.3], [-.96, -.08], [0, .95]], c[1]);
+  f([[0, -.42], [.3, -.82], [.72, -.86], [.5, -.3]], c[0]); f([[.72, -.86], [1, -.48], [.96, -.08], [.5, -.3]], c[1]);
+  f([[0, -.42], [.5, -.3], [0, .95]], c[1]); f([[.5, -.3], [.96, -.08], [0, .95]], c[2]);
+}
+function desenharCurtida(x, a, t, k) {
+  const T = TIPOS.curtida.segundos, abre = elast(t / .9), some = Math.min(1, Math.max(0, (T - t) / .5));
+  const n = Math.max(1, a.quantos || 1), tit = n === 1 ? '+1 curtida' : `+${n} curtidas`, sub = limpo(a.detalhe);
+  x.save(); x.scale(k, k); x.globalAlpha = some;
+  const cx = 66, cy = 108;
+  x.font = fonte('ExtraBold', 27); let w = x.measureText(tit).width; x.font = fonte('SemiBold', 17); w = Math.max(w, x.measureText(sub).width);
+  const larg = (92 + w + 30) * Math.max(0, Math.min(1, (t - .25) * 3.2)); // a etiqueta se desenrola a partir do coração
+  if (larg > 40) {
+    x.save(); x.shadowColor = 'rgba(20,14,8,.45)'; x.shadowBlur = 14 * k; x.shadowOffsetY = 4 * k; x.fillStyle = '#F3F0EB'; x.beginPath(); x.roundRect(cx - 38, cy - 36, larg, 72, 36); x.fill(); x.restore();
+    x.save(); x.beginPath(); x.roundRect(cx - 38, cy - 36, larg, 72, 36); x.clip(); x.textBaseline = 'alphabetic';
+    x.font = fonte('ExtraBold', 27); x.fillStyle = '#23201C'; x.fillText(tit, cx + 54, cy + (sub ? -1 : 9));
+    if (sub) { x.font = fonte('SemiBold', 17); x.fillStyle = '#6B655D'; x.fillText(sub, cx + 54, cy + 23); } x.restore();
+  }
+  for (let i = 0; i < 9; i++) { // coraçõezinhos subindo
+    const u = (t - .3 - i * .24) / 1.7; if (u <= 0 || u >= 1) continue;
+    x.save(); x.globalAlpha = some * Math.min(1, (1 - u) * 2.2) * Math.min(1, u * 8);
+    x.translate(cx + ((i * 53) % 70 - 30) * u + Math.sin(u * 7 + i) * 7, cy - 18 - u * 82); x.rotate(Math.sin(u * 6 + i * 2) * .35); coracao(x, 8 + (i * 5) % 7, i % 2); x.restore();
+  }
+  const bate = t > .9 ? 1 + .09 * Math.pow(Math.max(0, Math.sin((t - .9) * 7.5)), 4) : 1;
+  x.translate(cx, cy); x.scale(abre * bate, abre * bate); x.rotate((1 - abre) * -.6); x.shadowColor = 'rgba(20,14,8,.4)'; x.shadowBlur = 10 * k; x.shadowOffsetY = 3 * k; coracao(x, 41, false); x.restore();
+}
+
+async function previa(a) {
+  if (a.tipo !== 'curtida') return (await desenhar(a, 2)).encode('png');
+  const c = C.createCanvas(LARG * 2, ALT * 2); desenharCurtida(c.getContext('2d'), a, 1.7, 2); return c.encode('png');
+}
 
 // ---------- fila e envio dos quadros ----------
 const fila = [];
@@ -131,11 +167,18 @@ function ajustar(alturaVideo) {
 function quadro() {
   if (!atual) {
     if (fila.length && !preparando) {
-      preparando = true; const a = fila.shift();
+      const a = fila.shift();
+      if (TIPOS[a.tipo].anima) { atual = { anima: a, quadros: TIPOS[a.tipo].segundos * FPS, i: 0 }; return quadro(); }
+      preparando = true;
       desenhar(a, k).then(c => { atual = { cartao: c, quadros: TIPOS[a.tipo].segundos * FPS, i: 0, parado: null }; })
         .catch(e => console.log('Alertas: ' + e.message)).finally(() => { preparando = false; });
     }
     return vazio;
+  }
+  if (atual.anima) {
+    const x = tela.getContext('2d'); x.clearRect(0, 0, tela.width, tela.height); desenharCurtida(x, atual.anima, atual.i / FPS, k);
+    if (++atual.i >= atual.quadros) { atual = null; return vazio; }
+    return Buffer.from(x.getImageData(0, 0, tela.width, tela.height).data);
   }
   const { quadros, i } = atual, E = 9; // quadros de entrada e de saída
   const p = i < E ? i / E : i >= quadros - E ? (quadros - 1 - i) / E : 1;
@@ -156,7 +199,7 @@ function alimentar(pipe) {
   const passo = () => { if (!vivo) return; let q; try { q = cheia ? quadroCheio() : quadro(); } catch (e) { console.log('Alertas: ' + e.message); atual = null; q = cheia ? cheia.vazio : vazio; } pipe.write(q, e => { if (!e) setImmediate(passo); }); };
   passo();
 }
-function mostrar(a) { if (!C || !TIPOS[a.tipo]) return false; if (a.tipo === 'inscrito' && fila.length > 12) return false; fila.push(a); return true; }
+function mostrar(a) { if (!C || !TIPOS[a.tipo] || (a.tipo === 'curtida' && fila.length > 3)) return false; if (a.tipo === 'inscrito' && fila.length > 12) return false; fila.push(a); return true; }
 const esvaziar = () => { fila.length = 0; filaFesta.length = 0; atual = null; };
 
 module.exports = { get disponivel() { return !!C; }, FPS, ajustar, ajustarCheia, comemorar, alimentar, mostrar, esvaziar, previa, naFila: () => fila.length + (atual ? 1 : 0) };

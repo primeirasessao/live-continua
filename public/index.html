@@ -462,7 +462,7 @@
           <div><label>Começa</label><input class="ag" id="agInicio" type="datetime-local"></div>
           <div><label>Termina</label><input class="ag" id="agFim" type="datetime-local"></div>
         </div>
-        <p class="esp-nota" id="agAviso12" style="display:none;margin:0 0 14px">Esta live passa de 12 horas: ela funciona normalmente, mas o YouTube não costuma guardar a gravação. Para ficar salva no canal, divida em lives de até 12 horas.</p>
+        <p class="esp-nota" id="agAviso12" style="display:none;margin:0 0 14px">Esta live passa de 12 horas: ela funciona normalmente, mas a gravação pode demorar muito a processar ou não ficar salva no YouTube. Para garantir a gravação, use lives de até 12 horas.</p>
         <label>Vídeos desta live <small style="color:var(--sub2)">— giram em loop na ordem abaixo e são apagados do servidor quando a live termina</small></label>
         <div class="soltar" id="agSoltar" style="margin-bottom:14px;padding:22px"><svg class="ic"><use href="#i-nuvem"/></svg><br><b>Arraste os vídeos aqui</b> ou clique para escolher<br><small>MP4, MOV… · padronizados em 1080p · até 8 GB por envio</small>
           <div class="barra" id="agBarra"><i></i></div></div>
@@ -577,8 +577,13 @@
           <label class="check"><input type="checkbox" class="ag" data-alerta="superchat"><span>Mostrar Super Chats e Super Stickers</span></label>
           <button class="mini" style="margin-top:18px" data-teste="superchat">Testar na live</button>
         </section>
-      </div>
-      <div class="grade g3">
+        <section class="cartao">
+          <p class="rotulo">Curtida</p>
+          <img class="al-previa" data-previa="curtida" alt="Prévia da animação: +1 curtida">
+          <label class="check"><input type="checkbox" class="ag" data-alerta="curtida"><span>Animar quando o vídeo receber curtidas</span></label>
+          <p class="esp-nota">O YouTube informa só a quantidade, não quem curtiu. Aparece em até 1 minuto.</p>
+          <button class="mini" style="margin-top:18px" data-teste="curtida">Testar na live</button>
+        </section>
         <section class="cartao">
           <p class="rotulo">Ajustes</p>
           <label class="check"><input type="checkbox" class="ag" data-alerta="mensagem"><span>Mostrar a mensagem escrita pela pessoa</span></label>
@@ -740,7 +745,7 @@ function situacaoGravacao(a) {
   if (!g) return 'vídeo já apagado do servidor';
   return g.estado === 'pronta' ? `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(g.ytId)}" target="_blank" rel="noopener"><b>▶ assistir no YouTube</b></a>` : GRAVACAO[g.estado];
 }
-const EVENTO = { inscrito: ['Novo inscrito', '#F0493A'], membro: ['Membro', '#2F8A5A'], superchat: ['Super Chat', '#B8862E'], marco: ['Marco do canal', '#E39A34'], queda: ['Queda de sinal', '#8A8279'] };
+const EVENTO = { inscrito: ['Novo inscrito', '#F0493A'], membro: ['Membro', '#2F8A5A'], superchat: ['Super Chat', '#B8862E'], marco: ['Marco do canal', '#E39A34'], curtida: ['Curtidas', '#E2382C'], queda: ['Queda de sinal', '#8A8279'] };
 let dtTudo = [], dtFiltro = '';
 function desenharEventos() {
   const l = dtTudo.filter(e => !dtFiltro || e.tipo === dtFiltro), tipos = [...new Set(dtTudo.map(e => e.tipo))];
@@ -758,7 +763,7 @@ async function detalhesAg(id) {
   $('dtNumeros').innerHTML = [[horasTxt(d.segundos * 1000), 'no ar'], [d.visualizacoes, 'visualizações'], [d.pico, 'pico de público'], [d.media, 'média assistindo'], [d.curtidas, 'curtidas'], [d.inscritos, 'inscritos'], [d.membros, 'membros'], [d.superchats ? `${dinheiro}` : 0, 'Super Chats'], [d.quedas, 'quedas']]
     .map(([v, t]) => `<div class="metrica"><b>${typeof v === 'number' ? v.toLocaleString('pt-BR') : esc(v)}</b><small>${t}</small></div>`).join('');
   $('dtGravacao').innerHTML = !d.ytId ? '' : d.gravacao === 'pronta' ? `<a class="botao" href="https://www.youtube.com/watch?v=${encodeURIComponent(d.ytId)}" target="_blank" rel="noopener">▶ Assistir no YouTube</a>`
-    : `<p class="pv-nota">${{ indisponivel: 'O YouTube não guardou a gravação desta live. Isso acontece com lives de mais de 12 horas.', apagada: 'Este vídeo não está mais no YouTube.', processando: 'O YouTube ainda está processando a gravação. O link aparece aqui quando ficar pronta.' }[d.gravacao] || ''}</p>`;
+    : `<p class="pv-nota">${{ indisponivel: 'Passaram dois dias e o YouTube não liberou a gravação. Isso pode acontecer com lives de mais de 12 horas.', apagada: 'Este vídeo não está mais no YouTube.', processando: 'O YouTube ainda está processando a gravação. O link aparece aqui quando ficar pronta.' }[d.gravacao] || ''}</p>`;
   dtTudo = d.eventos; dtFiltro = ''; desenharEventos(); $('dlgDetalhes').showModal();
 }
 $('dtFechar').onclick = () => $('dlgDetalhes').close();

@@ -50,10 +50,10 @@ module.exports = function criarHistorico({ arquivo, yt }) {
       for (let i = 0; i < ids.length; i += 50) {
         const r = await yt.estatisticas(ids.slice(i, i + 50));
         recentes.forEach(x => Object.keys(x.vistas).forEach(id => { if (r[id] !== undefined) x.vistas[id] = Math.max(x.vistas[id], r[id].vistas); }));
-        // o YouTube costuma não guardar a gravação de lives com mais de 12 horas
+        // gravações longas podem demorar muito a processar: só dá por perdida depois de dois dias
         recentes.forEach(x => Object.keys(x.vistas).filter(id => ids.slice(i, i + 50).includes(id)).forEach(id => {
-          const g = r[id], passou = Date.now() - x.fim, longa = x.fim - x.inicio > 12 * 3600e3;
-          (x.gravacao = x.gravacao || {})[id] = !g ? 'apagada' : g.processado && g.temDuracao ? 'pronta' : passou > (longa ? 20 * 60e3 : 24 * 3600e3) ? 'indisponivel' : 'processando'; }));
+          const g = r[id], passou = Date.now() - x.fim;
+          (x.gravacao = x.gravacao || {})[id] = !g ? 'apagada' : g.processado && g.temDuracao ? 'pronta' : passou > 48 * 3600e3 ? 'indisponivel' : 'processando'; }));
       }
       if (ids.length) salvar();
     } catch (e) { console.log('Desempenho: ' + e.message); }
