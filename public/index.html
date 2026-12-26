@@ -581,7 +581,8 @@
           <p class="rotulo">Curtida</p>
           <img class="al-previa" data-previa="curtida" alt="Prévia da animação: +1 curtida">
           <label class="check"><input type="checkbox" class="ag" data-alerta="curtida"><span>Animar quando o vídeo receber curtidas</span></label>
-          <p class="esp-nota">O YouTube informa só a quantidade, não quem curtiu. Aparece em até 1 minuto.</p>
+          <p class="esp-nota">O YouTube informa só a quantidade, não quem curtiu. Aparece em 1 a 3 minutos e fica 9 segundos na tela.</p>
+          <div class="yt-status" style="margin-top:14px"><span class="yt-ponto" id="cuPonto"></span><span id="cuTexto">Sem live no ar</span></div>
           <button class="mini" style="margin-top:18px" data-teste="curtida">Testar na live</button>
         </section>
         <section class="cartao">
@@ -604,6 +605,7 @@
           <div class="yt-status"><span class="yt-ponto" id="viPonto"></span><span id="viTexto">Ainda não verificado</span></div>
           <p class="esp-nota" id="viNota"></p>
           <ul id="viLista" class="vi-lista"></ul>
+          <p class="esp-nota" id="viPublicos"></p>
           <button class="mini" style="margin-top:18px" id="viBotao">Verificar agora</button>
         </section>
         <section class="cartao">
@@ -1208,6 +1210,10 @@ function desenharAlertas() {
   $('viTexto').textContent = !y.conectado ? 'Canal não conectado' : !v ? 'Ainda não verificado' : v.ok ? `Funcionando · verificado em ${quandoV}` : `Falhou em ${quandoV}`;
   $('viNota').textContent = !v ? 'Clique em “Verificar agora” para consultar o YouTube.' : !v.ok ? `Resposta do YouTube: ${v.erro}. Durante a live o app tenta de novo sozinho.`
     : (v.recentes || []).length ? 'Últimos inscritos que o YouTube informa (só quem deixa a inscrição pública):' : 'O YouTube respondeu, mas não informou nenhum inscrito com inscrição pública.';
+  const m2 = estado.marcos || {}, au = estado.audiencia, naLive = estado.live.ativa && au && au.curtidas !== null && au.curtidas !== undefined, hm = t => new Date(t).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+  $('viPublicos').textContent = v && v.ok && v.publicos !== null && v.publicos !== undefined ? `O YouTube informa o nome de ${num(v.publicos)}${m2.total ? ` dos cerca de ${num(m2.total)} inscritos (${Math.max(1, Math.round(v.publicos / m2.total * 100))}%)` : ' inscritos'}. Quem mantém a inscrição privada, que é o padrão das contas, não aparece pelo nome: o aviso sai pelo total do canal, a cada 10 inscritos.` : '';
+  $('cuPonto').classList.toggle('on', !!naLive);
+  $('cuTexto').textContent = naLive ? `${num(au.curtidas)} curtidas · lido às ${hm(au.em)}${a.curtida ? ` · última animação às ${hm(a.curtida.em)}` : ''}` : 'Sem live no ar';
   $('viLista').innerHTML = v && v.ok ? (v.recentes || []).map(r => `<li><b>${esc(r.nome)}</b><small>${r.em ? dataHora(r.em) : ''}</small></li>`).join('') : '';
 }
 $('mcPrevia').onclick = async () => {

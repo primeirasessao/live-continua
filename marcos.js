@@ -5,7 +5,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const PERTO = 150; // faltando isso, a live já começa com a camada de tela inteira pronta
 
-module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registrar, evento, enviada, transmissaoAtual, cartoes, relancar, videoDeFundo }) {
+module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registrar, evento, enviada, avisar, transmissaoAtual, cartoes, relancar, videoDeFundo }) {
   fs.mkdirSync(dir, { recursive: true });
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.tmp')) fs.rmSync(path.join(dir, f), { force: true });
   let d = {}; try { d = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch {}
@@ -61,11 +61,18 @@ module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registra
     const n = await yt.totalInscritos();
     if (n === null) return 1800; // canal com o total oculto
     const chegou = Math.floor(n / 1000) * 1000;
+    // a maioria das inscrições é privada e não vem com nome; quando o total sobe, avisa pelo número (o YouTube arredonda de 10 em 10)
+    const subiu = d.maior !== undefined && n > d.maior; d.maior = Math.max(n, d.maior || 0);
     d.n = n; d.em = Date.now();
     if (d.marco === undefined) d.marco = chegou; // primeira leitura: não comemora o que já passou
     const novo = chegou > d.marco;
     if (novo) d.marco = chegou;
     salvar();
+    if (subiu && !novo) {
+      const t = `${n.toLocaleString('pt-BR')} inscritos`;
+      evento({ tipo: 'inscrito', nome: `O canal chegou a ${t}` });
+      avisar({ tipo: 'inscrito', rotulo: 'SOMOS MAIS', inicial: '+', nome: t, detalhe: 'Bem-vindo quem acabou de chegar!' });
+    }
     if (novo) {
       registrar(`🎉 O canal chegou a ${chegou.toLocaleString('pt-BR')} inscritos!`);
       evento({ tipo: 'marco', nome: `${chegou.toLocaleString('pt-BR')} inscritos` });

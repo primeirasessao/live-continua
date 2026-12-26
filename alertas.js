@@ -95,7 +95,7 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
     if (total === null || total === undefined) return;
     if (!d.curtidas || d.curtidas.id !== ytId) { d.curtidas = { id: ytId, max: total }; return salvar(); }
     const n = total - d.curtidas.max; if (n <= 0) return;
-    d.curtidas.max = total; salvar();
+    d.curtidas.max = total; d.curtidas.em = Date.now(); salvar();
     const t = total.toLocaleString('pt-BR');
     evento({ tipo: 'curtida', nome: n === 1 ? '+1 curtida' : `+${n} curtidas`, rotulo: `total: ${t}` });
     if (quer('curtida')) mostrar({ tipo: 'curtida', quantos: n, detalhe: total === 1 ? 'A primeira desta live!' : `${t} pessoas já curtiram` });
@@ -119,5 +119,5 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
   }
   repetir('chat', lerChat);
   repetir('inscritos', lerInscritos);
-  return { ultimos: () => d.ultimos, checagem: () => d.checagem || null, verificar: consultarInscritos, curtidas };
+  return { ultimos: () => d.ultimos, checagem: () => d.checagem || null, verificar: consultarInscritos, curtidas, avisar, ultimaCurtida: () => (d.curtidas && d.curtidas.em ? { em: d.curtidas.em, total: d.curtidas.max } : null) };
 };

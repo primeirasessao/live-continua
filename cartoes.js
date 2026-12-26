@@ -15,7 +15,7 @@ const TIPOS = {
   inscrito: { cor: '#D9483B', rotulo: 'NOVO INSCRITO', segundos: 7 },
   membro: { cor: '#2F8A5A', rotulo: 'NOVO MEMBRO', segundos: 9 },
   superchat: { cor: '#B8862E', rotulo: 'SUPER CHAT', segundos: 12 },
-  curtida: { cor: '#E2382C', rotulo: 'CURTIDA', segundos: 5, anima: true },
+  curtida: { cor: '#E2382C', rotulo: 'CURTIDA', segundos: 9, anima: true },
 };
 const limpo = t => String(t || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -60,7 +60,7 @@ async function desenhar(a, k = 1) {
   x.fillStyle = T.cor; x.beginPath(); x.arc(cx, cy, r + 4, 0, 7); x.fill();
   x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.clip();
   if (img) x.drawImage(img, cx - r, cy - r, r * 2, r * 2);
-  else { x.fillStyle = '#ECE9E4'; x.fillRect(cx - r, cy - r, r * 2, r * 2); x.fillStyle = T.cor; x.font = fonte('ExtraBold', 42); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText([...nome][0].toUpperCase(), cx, cy + 2); }
+  else { x.fillStyle = '#ECE9E4'; x.fillRect(cx - r, cy - r, r * 2, r * 2); x.fillStyle = T.cor; x.font = fonte('ExtraBold', 42); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(a.inicial || [...nome][0].toUpperCase(), cx, cy + 2); }
   x.restore();
   x.textAlign = 'left'; x.textBaseline = 'alphabetic';
   let dir = X + W - 24;
@@ -101,7 +101,7 @@ function desenharCurtida(x, a, t, k) {
     x.font = fonte('ExtraBold', 27); x.fillStyle = '#23201C'; x.fillText(tit, cx + 54, cy + (sub ? -1 : 9));
     if (sub) { x.font = fonte('SemiBold', 17); x.fillStyle = '#6B655D'; x.fillText(sub, cx + 54, cy + 23); } x.restore();
   }
-  for (let i = 0; i < 9; i++) { // coraçõezinhos subindo
+  for (let i = 0; i < 24; i++) { // coraçõezinhos subindo
     const u = (t - .3 - i * .24) / 1.7; if (u <= 0 || u >= 1) continue;
     x.save(); x.globalAlpha = some * Math.min(1, (1 - u) * 2.2) * Math.min(1, u * 8);
     x.translate(cx + ((i * 53) % 70 - 30) * u + Math.sin(u * 7 + i) * 7, cy - 18 - u * 82); x.rotate(Math.sin(u * 6 + i * 2) * .35); coracao(x, 8 + (i * 5) % 7, i % 2); x.restore();

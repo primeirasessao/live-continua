@@ -169,7 +169,7 @@ const relancar = () => new Promise(ok => {
   live.trocando = true; live.proc.once('close', () => setImmediate(ok)); live.proc.kill('SIGINT');
 });
 const marcos = require('./marcos')({
-  dir: path.join(DATA, 'marcos'), arquivo: path.join(DATA, 'marcos.json'), yt, live, config: () => config, registrar, evento: historico.evento, enviada: historico.enviada, cartoes, relancar,
+  dir: path.join(DATA, 'marcos'), arquivo: path.join(DATA, 'marcos.json'), yt, live, config: () => config, registrar, evento: historico.evento, enviada: historico.enviada, avisar: alertas.avisar, cartoes, relancar,
   transmissaoAtual: () => (live.ativa && live.proc && yt.conectado() && !config.modoTeste ? (agenda.find(a => a.id === live.agendamento) || {}).ytId : null),
   videoDeFundo: () => { const v = biblioteca.find(x => x.status === 'pronto' && x.duracao > 40); return v ? path.join(DIR.prontos, v.id + '.mp4') : null; },
 });
@@ -512,7 +512,7 @@ app.get('/api/estado', (req, res) => res.json({
   agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),
   youtube: yt.publico(),
   audiencia: live.ativa && audiencia && audiencia.ytId === (agenda.find(a => a.id === live.agendamento) || {}).ytId ? audiencia : null,
-  alertas: { disponivel: cartoes.disponivel, noVideo: !!(live.ativa && live.proc && live.comAlertas), ultimos: alertas.ultimos(), checagem: alertas.checagem() },
+  alertas: { disponivel: cartoes.disponivel, noVideo: !!(live.ativa && live.proc && live.comAlertas), ultimos: alertas.ultimos(), checagem: alertas.checagem(), curtida: alertas.ultimaCurtida() },
   marcos: marcos.estado(), gravacoes: historico.gravacoes(),
   servidorAgora: Date.now(),
 }));
