@@ -365,7 +365,7 @@
         <section class="cartao fundo">
           <p class="rotulo">Próximas lives</p>
           <ul id="proximasInicio"></ul>
-          <button class="mini" style="margin-top:18px" onclick="limparAg();irPara('agendar')">+ Agendar live</button>
+          <button class="mini" style="margin-top:18px" onclick="limparAg();irPara('agendar');horarioPadrao()">+ Agendar live</button>
         </section>
       </div>
       <div class="grade g3">
@@ -492,7 +492,7 @@
     <!-- ================= AGENDADOS ================= -->
     <div class="vista" data-vista="agendados">
       <section class="cartao">
-        <div class="pg-topo" style="margin-bottom:18px"><p class="rotulo" style="margin:0">Lives programadas</p><button class="mini primario" style="margin-left:auto" onclick="limparAg();irPara('agendar')">+ Agendar live</button></div>
+        <div class="pg-topo" style="margin-bottom:18px"><p class="rotulo" style="margin:0">Lives programadas</p><button class="mini primario" style="margin-left:auto" onclick="limparAg();irPara('agendar');horarioPadrao()">+ Agendar live</button></div>
         <ul class="ag-lista" id="agLista"></ul>
         <div class="total">O servidor liga e desliga sozinho nos horários (horário de Brasília/Fortaleza). Uma live programada tem prioridade sobre a manual; se você encerrar uma live programada pelo botão, ela não religa.</div>
       </section>
@@ -776,6 +776,7 @@ function avisoDuracao() {
 $('agInicio').addEventListener('input', avisoDuracao); $('agFim').addEventListener('input', avisoDuracao);
 
 function desenharAgenda() {
+  if (document.querySelector('.vista[data-vista="agendar"]').classList.contains('ativa')) horarioPadrao();
   const { agenda, live: l, biblioteca: b } = estado;
   const agora = Date.now();
   const nomes = Object.fromEntries(b.map(v => [v.id, v.nome]));
@@ -855,10 +856,24 @@ function enviarVideos(files, dono, barra) {
   });
 }
 
-$('agInicio').onchange = () => {   // sugere 1 hora de duração ao escolher o início
-  if (!$('agInicio').value) return;
-  const ini = new Date($('agInicio').value).getTime();
-  if (!$('agFim').value || new Date($('agFim').value).getTime() <= ini) $('agFim').value = paraInput(ini + 3600e3); avisoDuracao();
+// horário padrão das lives: 04:00 às 15:59, no primeiro dia em que esse horário está livre
+const PADRAO = { inicio: [4, 0], fim: [15, 59] };
+const noDia = (ms, [h, m]) => { const d = new Date(ms); d.setHours(h, m, 0, 0); return d.getTime(); };
+function horarioPadrao() {
+  if (!estado || agEditando || $('agInicio').value || $('agFim').value || document.activeElement === $('agInicio') || document.activeElement === $('agFim')) return;
+  const dia = new Date(); dia.setHours(12, 0, 0, 0);
+  for (let i = 0; i < 366; i++, dia.setDate(dia.getDate() + 1)) {
+    const ini = noDia(dia, PADRAO.inicio), fim = noDia(dia, PADRAO.fim);
+    if (ini <= Date.now() || estado.agenda.some(a => a.inicio < fim && a.fim > ini)) continue;
+    $('agInicio').value = paraInput(ini); $('agFim').value = paraInput(fim); break;
+  }
+  avisoDuracao();
+}
+$('agInicio').onchange = () => {   // mudou o início: o fim acompanha o dia, às 15:59 (ou 12 h depois, se já passou disso)
+  const ini = new Date($('agInicio').value).getTime(), fim = new Date($('agFim').value).getTime();
+  if (!ini) return;
+  if (!fim || fim <= ini || fim - ini > 24 * 3600e3) { const p = noDia(ini, PADRAO.fim); $('agFim').value = paraInput(p > ini ? p : ini + 12 * 3600e3 - 60e3); }
+  avisoDuracao();
 };
 
 function limparAg() {
