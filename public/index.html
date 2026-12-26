@@ -685,6 +685,14 @@
   <label for="agoraFim">Termina em</label><input type="datetime-local" id="agoraFim">
   <div class="pv-pe"><button id="agoraNao">Cancelar</button><button class="primario" id="agoraSim">Entrar no ar</button></div>
 </dialog>
+<dialog id="dlgDuplicar" class="pequeno" aria-labelledby="dupTit">
+  <h3 id="dupTit">Duplicar live</h3>
+  <p id="dupNome" style="font-weight:700;margin:12px 0 6px;overflow-wrap:anywhere"></p>
+  <p class="pv-nota" style="margin:0 0 16px">Título, descrição, capa, visibilidade e vídeos são os mesmos. Escolha só o novo horário.</p>
+  <label for="dupInicio">Começa</label><input type="datetime-local" id="dupInicio">
+  <label for="dupFim" style="margin-top:14px">Termina</label><input type="datetime-local" id="dupFim">
+  <div class="pv-pe"><button id="dupNao">Cancelar</button><button class="primario" id="dupSim">Duplicar</button></div>
+</dialog>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -812,6 +820,7 @@ function desenharAgenda() {
       ${noAr ? `<button class="mini entrar" onclick="irPara('aovivo')">Acompanhar</button>` : ''}
       ${passada || noAr ? '' : `<button class="mini" onclick="previaAg('${a.id}')">Ver prévia</button><button class="mini entrar" onclick="agoraAg('${a.id}')">Entrar no ar agora</button>`}
       ${passada || (a.pulada && !noAr) ? `<button class="mini" onclick="detalhesAg('${a.id}')">Detalhes</button>` : ''}
+      ${a.videos.length ? `<button class="mini" onclick="duplicarAg('${a.id}')">Duplicar</button>` : ''}
       ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')" title="Editar" aria-label="Editar">✎</button>`}
       <button class="mini" onclick="apagarAg('${a.id}')" title="Remover" aria-label="Remover">🗑</button></span></li>`;
   }).join('') : '<div class="vazio">Nada programado ainda. Escolha início e fim acima e clique em Programar.</div>';
@@ -968,6 +977,26 @@ $('pvFechar').onclick = () => $('dlgPrevia').close();
 $('dlgPrevia').onclick = e => { if (e.target === $('dlgPrevia')) $('dlgPrevia').close(); };
 $('dlgPrevia').onclose = () => { $('pvVideo').innerHTML = $('pvChat').innerHTML = ''; };
 
+// duplicar: sugere o mesmo horário no próximo dia livre
+let dupId = null, dupDur = 0;
+function duplicarAg(id) {
+  const a = estado.agenda.find(x => x.id === id); if (!a) return;
+  dupId = id; dupDur = a.fim - a.inicio; $('dupNome').textContent = a.titulo;
+  const d = new Date(a.inicio);
+  do d.setDate(d.getDate() + 1); while (d.getTime() <= Date.now() || estado.agenda.some(x => x.inicio < d.getTime() + dupDur && x.fim > d.getTime()));
+  $('dupInicio').value = paraInput(d.getTime()); $('dupFim').value = paraInput(d.getTime() + dupDur);
+  $('dlgDuplicar').showModal();
+}
+$('dupInicio').onchange = () => { const i = new Date($('dupInicio').value).getTime(); if (i) $('dupFim').value = paraInput(i + dupDur); };
+$('dupNao').onclick = () => $('dlgDuplicar').close();
+$('dupSim').onclick = async () => {
+  const inicio = new Date($('dupInicio').value).getTime(), fim = new Date($('dupFim').value).getTime();
+  if (!inicio || !fim) return toast('Escolha o início e o fim');
+  $('dupSim').disabled = true;
+  try { await api(`/api/agenda/${dupId}/duplicar`, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ inicio, fim }) }); $('dlgDuplicar').close(); toast('Live duplicada'); atualizar(); }
+  catch (e) { $('dlgDuplicar').close(); toast(e.message); }
+  $('dupSim').disabled = false;
+};
 let agoraId = null;
 function agoraAg(id) {
   const a = estado.agenda.find(x => x.id === id); if (!a) return;

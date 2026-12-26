@@ -81,6 +81,12 @@ function ffprobe(arquivo) {
 
 // ---------- preparação (padroniza todos os vídeos em 30 qps H.264/AAC, já no tamanho em que vão ao ar) ----------
 let preparo = null; // processo da preparação: roda com prioridade mínima e para se a live precisar do processador
+// o mesmo arquivo serve às duas lives sem ocupar espaço de novo; cada uma apaga só o seu
+function copiarPronto(de, para) {
+  const a = path.join(DIR.prontos, de.id + '.mp4'), b = path.join(DIR.prontos, para.id + '.mp4');
+  fs.rmSync(b, { force: true }); try { fs.linkSync(a, b); } catch { fs.copyFileSync(a, b); }
+  para.duracao = de.duracao; para.status = 'pronto'; delete para.copiaDe; delete para.erro;
+}
 const fila = [];
 let processando = false;
 async function processarFila() {
@@ -89,7 +95,12 @@ async function processarFila() {
   while (fila.length) {
     const proximo = fila.shift();
     const item = biblioteca.find(v => v.id === proximo);
-    if (!item) continue;
+    if (!item || item.status === 'pronto') continue;
+    if (item.copiaDe) { // cópia de outra live: aproveita o mesmo arquivo já preparado
+      const de = biblioteca.find(v => v.id === item.copiaDe);
+      if (de && de.status === 'pronto') copiarPronto(de, item); else { item.status = 'erro'; item.erro = 'O vídeo original não ficou pronto'; }
+      salvarBiblioteca(); continue;
+    }
     item.status = 'preparando'; salvarBiblioteca();
     const origem = path.join(DIR.originais, item.original);
     const destino = path.join(DIR.prontos, item.id + '.mp4');
@@ -580,6 +591,11 @@ function apagarVideo(id) {
   if (live.ativa && (live.ids || []).includes(id)) return false; // está tocando agora
   const v = biblioteca.find(x => x.id === id);
   biblioteca = biblioteca.filter(x => x.id !== id);
+  const herdeira = v && v.original && v.status !== 'pronto' && biblioteca.find(x => x.copiaDe === id);
+  if (herdeira) { // uma cópia ainda espera este vídeo: ela fica com o original
+    herdeira.original = v.original; delete herdeira.copiaDe; biblioteca.forEach(x => { if (x.copiaDe === id) x.copiaDe = herdeira.id; });
+    if (!fila.includes(herdeira.id)) fila.push(herdeira.id); v.original = null;
+  }
   fs.rmSync(path.join(DIR.prontos, id + '.mp4'), { force: true });
   if (v && v.original) fs.rmSync(path.join(DIR.originais, v.original), { force: true });
   agenda.forEach(a => { a.videos = (a.videos || []).filter(x => x !== id); });
@@ -649,6 +665,28 @@ app.put('/api/agenda/:id', async (req, res) => {
   if (v.erro) return res.status(400).json(v);
   Object.assign(item, v); delete item.pulada; salvarAgenda();
   registrar(`Agenda alterada: “${item.titulo}” de ${quando(item.inicio)} até ${quando(item.fim)}`);
+  await sincronizarYouTube(item);
+  setTimeout(conferirAgenda, 500);
+  res.json({ ok: true, item });
+});
+// duplica uma live: mesmo título, descrição, capa, visibilidade e vídeos, em outro horário
+app.post('/api/agenda/:id/duplicar', async (req, res) => {
+  const de = agenda.find(a => a.id === req.params.id), b = req.body || {};
+  if (!de) return res.status(404).json({ erro: 'Agendamento não encontrado' });
+  const videos = de.videos.map(id => biblioteca.find(v => v.id === id)).filter(v => v && v.status !== 'erro');
+  if (!videos.length) return res.status(400).json({ erro: 'Os vídeos desta live já foram apagados. Programe uma nova e envie o vídeo.' });
+  const v = validarAgendamento({ ...de, inicio: b.inicio, fim: b.fim, videos: [] });
+  if (v.erro) return res.status(400).json(v);
+  const item = { id: crypto.randomUUID(), ...v, criadoEm: Date.now() };
+  for (const o of videos) {
+    const n = { id: crypto.randomUUID(), nome: o.nome, status: 'na fila', duracao: 0, enviadoEm: Date.now(), dono: item.id, copiaDe: o.id };
+    if (o.status === 'pronto') copiarPronto(o, n); else fila.push(n.id);
+    biblioteca.push(n); item.videos.push(n.id);
+  }
+  const capa = path.join(DIR.miniaturas, de.id + '.jpg');
+  if (de.temMiniatura && fs.existsSync(capa)) { fs.copyFileSync(capa, path.join(DIR.miniaturas, item.id + '.jpg')); item.temMiniatura = true; item.miniaturaEnviada = false; item.miniaturaVersao = Date.now(); }
+  agenda.push(item); salvarBiblioteca(); salvarAgenda(); processarFila();
+  registrar(`Duplicada: “${item.titulo}” de ${quando(item.inicio)} até ${quando(item.fim)}`);
   await sincronizarYouTube(item);
   setTimeout(conferirAgenda, 500);
   res.json({ ok: true, item });
