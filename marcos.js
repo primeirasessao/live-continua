@@ -24,7 +24,7 @@ module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registra
   const emCurso = new Map();
   const umaVez = (chave, f) => { if (!emCurso.has(chave)) emCurso.set(chave, f().finally(() => emCurso.delete(chave))); return emCurso.get(chave); };
   function preparar(n) {
-    const saida = path.join(dir, `${n}-${altura()}.yuva`);
+    const saida = path.join(dir, `v2-${n}-${altura()}.yuva`);
     if (fs.existsSync(saida)) return Promise.resolve(saida);
     return umaVez(saida, async () => {
       // cada animação ocupa cerca de 1 GB: guarda só a que vai ser usada
@@ -34,7 +34,7 @@ module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registra
     });
   }
   function previa(n) {
-    const saida = path.join(dir, `previa-${n}.mp4`);
+    const saida = path.join(dir, `previa-v2-${n}.mp4`);
     if (fs.existsSync(saida)) return Promise.resolve(saida);
     return umaVez(saida, async () => {
       const bruto = await preparar(n), h = altura(), w = h * 16 / 9, fundo = videoDeFundo();

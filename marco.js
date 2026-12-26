@@ -113,6 +113,8 @@ function quadro(x, i) {
   // faixa e mensagem
   x.save(); x.globalAlpha = vis; x.translate(CX, 498); fita(x, mola((t - ESTOURO - .45) / 1), 'INSCRITOS'); x.restore();
   const m = sai((t - ESTOURO - 1.4) / .8);
+  if (m > 0) { // esconde a legenda do vídeo atrás da mensagem
+    const b = x.createLinearGradient(0, 535, 0, 610); b.addColorStop(0, 'rgba(24,11,5,0)'); b.addColorStop(1, `rgba(24,11,5,${.93 * vis * m})`); x.fillStyle = b; x.fillRect(0, 535, LW, LH - 535); }
   if (m > 0) { x.save(); x.globalAlpha = vis * m; x.translate(CX, 606 + (1 - m) * 22); x.textAlign = 'center'; x.textBaseline = 'middle';
     x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 12 * k; x.fillStyle = '#FFF6E2'; x.font = '37px TaberionExtraBold'; x.fillText('Obrigado por caminhar com a gente!', 0, 0);
     x.fillStyle = '#FFD98A'; x.font = '25px TaberionSemiBold'; x.fillText('Deus abençoe cada um de vocês', 0, 44); x.restore(); }
