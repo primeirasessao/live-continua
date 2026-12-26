@@ -131,17 +131,20 @@ const live = {
   agendamento: null, ids: null, destino: null, falhas: 0, semAlertas: false, sinalEm: 0,
 };
 const inicioServidor = Date.now();
+let aoRegistrar = null;
 const registrar = msg => {
   const linha = new Date().toLocaleString('pt-BR', { timeZone: 'America/Fortaleza' }) + ' — ' + msg;
   live.log.push(linha); if (live.log.length > 200) live.log.shift();
   console.log(linha);
+  if (aoRegistrar) aoRegistrar(msg);
 };
 const yt = require('./youtube')({ arquivo: path.join(DATA, 'youtube.json'), registrar });
 const historico = require('./historico')({ arquivo: path.join(DATA, 'historico.json'), yt });
+aoRegistrar = historico.linha;
 const cartoes = require('./cartoes');
 const alertas = require('./alertas')({
   arquivo: path.join(DATA, 'alertas.json'), yt, live, config: () => config, registrar, contar: historico.contar, evento: historico.evento,
-  mostrar: a => live.comAlertas && cartoes.mostrar(a), // no modo Econômico só conta e lista, sem desenhar
+  mostrar: a => { if (live.comAlertas && cartoes.mostrar(a)) historico.enviada(); }, // no modo Econômico só conta e lista, sem desenhar
   transmissaoAtual: () => (live.ativa && live.proc && yt.conectado() && !config.modoTeste
     ? (agenda.find(a => a.id === live.agendamento) || {}).ytId : null),
 });
@@ -153,7 +156,7 @@ const relancar = () => new Promise(ok => {
   live.trocando = true; live.proc.once('close', () => setImmediate(ok)); live.proc.kill('SIGINT');
 });
 const marcos = require('./marcos')({
-  dir: path.join(DATA, 'marcos'), arquivo: path.join(DATA, 'marcos.json'), yt, live, config: () => config, registrar, evento: historico.evento, cartoes, relancar,
+  dir: path.join(DATA, 'marcos'), arquivo: path.join(DATA, 'marcos.json'), yt, live, config: () => config, registrar, evento: historico.evento, enviada: historico.enviada, cartoes, relancar,
   transmissaoAtual: () => (live.ativa && live.proc && yt.conectado() && !config.modoTeste ? (agenda.find(a => a.id === live.agendamento) || {}).ytId : null),
   videoDeFundo: () => { const v = biblioteca.find(x => x.status === 'pronto' && x.duracao > 40); return v ? path.join(DIR.prontos, v.id + '.mp4') : null; },
 });

@@ -3,15 +3,15 @@ const fs = require('fs');
 module.exports = function criarHistorico({ arquivo, yt }) {
   let h = []; try { h = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch {}
   const salvar = () => { fs.writeFileSync(arquivo + '.tmp', JSON.stringify(h)); fs.renameSync(arquivo + '.tmp', arquivo); };
-  let atual = null;
+  let atual = null, encerrada = null; // a recém-encerrada ainda recebe as últimas linhas do registro
   const nova = (ag, inicio) => ({ id: ag.id + '-' + inicio, ag: ag.id, titulo: ag.titulo, visibilidade: ag.visibilidade || 'public', inicio, fim: null, visto: Date.now(),
-    quedas: 0, pico: 0, soma: 0, leituras: 0, curtidas: 0, vistas: {}, inscritos: 0, membros: 0, superchats: 0, valores: {}, eventos: [], gravacao: {} });
+    quedas: 0, pico: 0, soma: 0, leituras: 0, curtidas: 0, vistas: {}, inscritos: 0, membros: 0, superchats: 0, valores: {}, eventos: [], gravacao: {}, enviadas: 0, registro: [] });
   function abrir(ag, inicio) {
     atual = h.find(x => x.ag === ag.id && x.inicio === inicio);
     if (!atual) { atual = nova(ag, inicio); h.push(atual); h = h.slice(-1000); }
-    atual.fim = null; salvar();
+    atual.fim = null; encerrada = null; salvar();
   }
-  function fechar() { if (!atual) return; atual.fim = Date.now(); atual = null; salvar(); setTimeout(reler, 10 * 60e3); setTimeout(reler, 30 * 60e3); }
+  function fechar() { if (!atual) return; atual.fim = Date.now(); encerrada = atual; setTimeout(() => { encerrada = null; }, 20e3); atual = null; salvar(); setTimeout(reler, 10 * 60e3); setTimeout(reler, 30 * 60e3); }
   // servidor que caiu e não voltou a tempo: a live terminou no último minuto em que foi vista
   function fecharOrfas() { h.forEach(x => { if (x !== atual && !x.fim) x.fim = x.visto; }); salvar(); }
   function audiencia(ytId, r) {
@@ -34,6 +34,11 @@ module.exports = function criarHistorico({ arquivo, yt }) {
   // lives de antes desta função: recupera o que ainda está na lista de últimos alertas
   function semear(ultimos) {
     h.forEach(x => { if (!x.eventos) x.eventos = ultimos.filter(u => u.em >= x.inicio && u.em <= (x.fim || Date.now())).reverse(); }); salvar();
+  }
+  const enviada = () => { if (atual) { atual.enviadas = (atual.enviadas || 0) + 1; salvar(); } };
+  function linha(msg) { // cópia do registro do servidor, guardada junto da live
+    const x = atual || encerrada; if (!x) return;
+    (x.registro = x.registro || []).push({ em: Date.now(), msg }); if (x.registro.length > 400) x.registro.shift(); salvar();
   }
   const queda = () => { if (atual) { atual.quedas++; evento({ tipo: 'queda' }); } };
   function contar(tipo, n, valor, moeda) {
@@ -67,10 +72,11 @@ module.exports = function criarHistorico({ arquivo, yt }) {
     return { titulo: u.titulo, visibilidade: u.visibilidade, inicio: l[0].inicio, fim: u.fim, segundos: l.reduce((s, x) => s + ((x.fim || Date.now()) - x.inicio) / 1000, 0),
       quedas: som('quedas'), pico: Math.max(...l.map(x => x.pico)), media: leit ? Math.round(som('soma') / leit) : 0, curtidas: Math.max(...l.map(x => x.curtidas)),
       visualizacoes: Object.values(Object.assign({}, ...l.map(x => x.vistas))).reduce((a, b) => a + b, 0), inscritos: som('inscritos'), membros: som('membros'), superchats: som('superchats'), valores,
+      enviadas: l.some(x => x.enviadas !== undefined) ? som('enviadas') : null, registro: l.flatMap(x => x.registro || []),
       eventos: l.flatMap(x => x.eventos || []).sort((a, b) => a.em - b.em), ytId, gravacao: (u.gravacao || {})[ytId] || (u.fim ? 'processando' : null) };
   }
   // situação da gravação no YouTube de cada live que já terminou
   const gravacoes = () => Object.fromEntries(h.filter(x => x.fim && ULTIMO(x.vistas)).map(x => [x.ag, { ytId: ULTIMO(x.vistas), estado: (x.gravacao || {})[ULTIMO(x.vistas)] || 'processando' }]));
-  const listar = () => h.map(({ soma, leituras, vistas, eventos, gravacao, ...x }) => ({ ...x, fim: x.fim || Date.now(), noAr: !x.fim, media: leituras ? Math.round(soma / leituras) : 0, visualizacoes: Object.values(vistas).reduce((a, b) => a + b, 0) }));
-  return { abrir, fechar, fecharOrfas, audiencia, queda, contar, evento, semear, detalhes, gravacoes, listar };
+  const listar = () => h.map(({ soma, leituras, vistas, eventos, gravacao, registro, ...x }) => ({ ...x, fim: x.fim || Date.now(), noAr: !x.fim, media: leituras ? Math.round(soma / leituras) : 0, visualizacoes: Object.values(vistas).reduce((a, b) => a + b, 0) }));
+  return { abrir, fechar, fecharOrfas, audiencia, queda, contar, evento, enviada, linha, semear, detalhes, gravacoes, listar };
 };

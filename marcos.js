@@ -5,7 +5,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const PERTO = 150; // faltando isso, a live já começa com a camada de tela inteira pronta
 
-module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registrar, evento, transmissaoAtual, cartoes, relancar, videoDeFundo }) {
+module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registrar, evento, enviada, transmissaoAtual, cartoes, relancar, videoDeFundo }) {
   fs.mkdirSync(dir, { recursive: true });
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.tmp')) fs.rmSync(path.join(dir, f), { force: true });
   let d = {}; try { d = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch {}
@@ -52,7 +52,7 @@ module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registra
     if (!live.ativa || !live.proc || !live.comAlertas) return false;
     if (!live.festa) { live.festa = true; await relancar(); await new Promise(r => setTimeout(r, 4000)); }
     if (!live.ativa || !live.comAlertas) return false;
-    cartoes.comemorar(arq);
+    cartoes.comemorar(arq); enviada();
     setTimeout(() => { if (n !== proximo()) fs.rmSync(arq, { force: true }); }, 120e3).unref(); // já tocou: libera 1 GB
     return true;
   }

@@ -185,7 +185,7 @@
   .esp-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.esp-leg i:not([class]){box-shadow:inset 0 0 0 1.5px var(--sub2)}
   .esp-nota{color:var(--sub);font-size:13px;line-height:1.5;margin:12px 0 0}.esp-nota.cheio{color:var(--erro);font-weight:700}
   dialog.medio{width:min(860px,94vw)}
-  @media(max-width:560px){.dt-num{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}.dt-num .metrica{padding:10px 12px}.dt-num b{font-size:15px}.dt-num small{font-size:11.5px}}
+  @media(max-width:560px){.dt-num{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}.dt-num .metrica{padding:10px 14px}.dt-num b{font-size:16px}}
   .dt-num{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:18px}
   .botao{display:inline-block;padding:12px 20px;border-radius:22px;background:var(--acento);color:#fff;font-weight:700;text-decoration:none}
   .dt-filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.dt-filtros:empty{display:none}.dt-filtros .sel{box-shadow:var(--inS);color:var(--acento)}
@@ -671,6 +671,8 @@
   <div class="rotulo" style="margin:22px 0 12px">Notificações da live</div>
   <div class="dt-filtros" id="dtFiltros"></div>
   <ul class="dt-eventos" id="dtEventos"></ul>
+  <div class="rotulo" style="margin:22px 0 12px">Registro do sistema nesta live</div>
+  <div class="log" id="dtRegistro" style="max-height:220px;min-height:0"></div>
 </dialog>
 <dialog id="dlgMarco" class="medio" aria-labelledby="mcTit">
   <div class="pv-topo"><h3 id="mcTit">Comemoração</h3><button class="mini" id="mcFechar">Fechar</button></div>
@@ -760,10 +762,11 @@ async function detalhesAg(id) {
   const dinheiro = Object.entries(d.valores).map(([m, v]) => { try { return v.toLocaleString('pt-BR', { style:'currency', currency: m }); } catch { return `${m} ${v.toFixed(2)}`; } }).join(' + ') || 'R$ 0,00';
   $('dtTitulo').textContent = d.titulo;
   $('dtQuando').textContent = `${dataHora(d.inicio)} → ${dataHora(d.fim || Date.now())} · ${{ public:'pública', unlisted:'não listada', private:'privada' }[d.visibilidade]}`;
-  $('dtNumeros').innerHTML = [[horasTxt(d.segundos * 1000), 'no ar'], [d.visualizacoes, 'visualizações'], [d.pico, 'pico de público'], [d.media, 'média assistindo'], [d.curtidas, 'curtidas'], [d.inscritos, 'inscritos'], [d.membros, 'membros'], [d.superchats ? `${dinheiro}` : 0, 'Super Chats'], [d.quedas, 'quedas']]
+  $('dtNumeros').innerHTML = [[horasTxt(d.segundos * 1000), 'no ar'], [d.visualizacoes, 'visualizações'], [d.pico, 'pico de público'], [d.media, 'média assistindo'], [d.curtidas, 'curtidas'], [d.enviadas === null ? '—' : d.enviadas, 'notificações na tela'], [d.inscritos, 'inscritos'], [d.membros, 'membros'], [d.superchats ? `${dinheiro}` : 0, 'Super Chats'], [d.quedas, 'quedas']]
     .map(([v, t]) => `<div class="metrica"><b>${typeof v === 'number' ? v.toLocaleString('pt-BR') : esc(v)}</b><small>${t}</small></div>`).join('');
   $('dtGravacao').innerHTML = !d.ytId ? '' : d.gravacao === 'pronta' ? `<a class="botao" href="https://www.youtube.com/watch?v=${encodeURIComponent(d.ytId)}" target="_blank" rel="noopener">▶ Assistir no YouTube</a>`
     : `<p class="pv-nota">${{ indisponivel: 'Passaram dois dias e o YouTube não liberou a gravação. Isso pode acontecer com lives de mais de 12 horas.', apagada: 'Este vídeo não está mais no YouTube.', processando: 'O YouTube ainda está processando a gravação. O link aparece aqui quando ficar pronta.' }[d.gravacao] || ''}</p>`;
+  $('dtRegistro').textContent = d.registro.map(r => `${new Date(r.em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit' })} — ${r.msg}`).join('\n') || 'O registro por live começou depois desta transmissão.';
   dtTudo = d.eventos; dtFiltro = ''; desenharEventos(); $('dlgDetalhes').showModal();
 }
 $('dtFechar').onclick = () => $('dlgDetalhes').close();
@@ -808,7 +811,7 @@ function desenharAgenda() {
       ${noAr ? `<span class="ag-andamento"><span class="barra-ar"><i style="width:${Math.min(100, Math.max(1, (agora - a.inicio) / (a.fim - a.inicio) * 100)).toFixed(1)}%"></i></span><small>termina em ${hms((a.fim - agora) / 1000)}</small></span>` : ''}
       ${noAr ? `<button class="mini entrar" onclick="irPara('aovivo')">Acompanhar</button>` : ''}
       ${passada || noAr ? '' : `<button class="mini" onclick="previaAg('${a.id}')">Ver prévia</button><button class="mini entrar" onclick="agoraAg('${a.id}')">Entrar no ar agora</button>`}
-      ${passada ? `<button class="mini" onclick="detalhesAg('${a.id}')">Detalhes</button>` : ''}
+      ${passada || (a.pulada && !noAr) ? `<button class="mini" onclick="detalhesAg('${a.id}')">Detalhes</button>` : ''}
       ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')" title="Editar" aria-label="Editar">✎</button>`}
       <button class="mini" onclick="apagarAg('${a.id}')" title="Remover" aria-label="Remover">🗑</button></span></li>`;
   }).join('') : '<div class="vazio">Nada programado ainda. Escolha início e fim acima e clique em Programar.</div>';
