@@ -79,7 +79,8 @@ function ffprobe(arquivo) {
   });
 }
 
-// ---------- preparação (padroniza todos os vídeos em 1080p30 H.264/AAC) ----------
+// ---------- preparação (padroniza todos os vídeos em 30 qps H.264/AAC, já no tamanho em que vão ao ar) ----------
+let preparo = null; // processo da preparação: roda com prioridade mínima e para se a live precisar do processador
 const fila = [];
 let processando = false;
 async function processarFila() {
@@ -96,18 +97,19 @@ async function processarFila() {
     if (!info || !info.temVideo) { item.status = 'erro'; item.erro = 'Arquivo sem vídeo ou inválido'; salvarBiblioteca(); continue; }
     const args = ['-y', '-hide_banner', '-loglevel', 'error', '-i', origem];
     if (!info.temAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
+    const [PW, PH] = config.qualidade === '1080p' ? [1920, 1080] : [1280, 720];
     args.push(
       '-map', '0:v:0', '-map', info.temAudio ? '0:a:0' : '1:a:0',
-      '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,fps=30,format=yuv420p,setsar=1',
+      '-vf', `scale=${PW}:${PH}:force_original_aspect_ratio=decrease,pad=${PW}:${PH}:(ow-iw)/2:(oh-ih)/2:black,fps=30,format=yuv420p,setsar=1`,
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high',
       '-g', '60', '-keyint_min', '60', '-sc_threshold', '0',
       '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
       '-shortest', '-movflags', '+faststart', destino);
     const ok = await new Promise(r => {
-      const p = spawn('ffmpeg', args);
+      const p = preparo = spawn('nice', ['-n', '19', 'ffmpeg', ...args]);
       let err = '';
       p.stderr.on('data', d => { err = (err + d).slice(-2000); });
-      p.on('close', c => { if (c !== 0) item.erro = err.trim().split('\n').pop(); r(c === 0); });
+      p.on('close', c => { preparo = null; if (c !== 0) item.erro = err.trim().split('\n').pop(); r(c === 0); });
     });
     if (ok) {
       const pronto = await ffprobe(destino);
@@ -273,6 +275,21 @@ function lancar() {
     setTimeout(() => { if (live.ativa && !live.parando) lancar(); }, 5000);
   });
 }
+
+// vigia o ritmo da live: se ela andar mais devagar que o relógio, a preparação de vídeos espera
+let ritmo = null, parado = false, lentoAvisado = 0;
+setInterval(() => {
+  const soltar = () => { if (parado) { parado = false; if (preparo) preparo.kill('SIGCONT'); } };
+  if (!live.ativa || !live.proc) { ritmo = null; return soltar(); }
+  const a = { t: Date.now(), s: live.segundos, p: live.proc };
+  if (!ritmo || ritmo.p !== a.p) { ritmo = { ...a, bom: 0 }; return; }
+  const v = (a.s - ritmo.s) / ((a.t - ritmo.t) / 1000), bom = v >= .985 ? ritmo.bom + 1 : 0;
+  live.velocidade = v; ritmo = { ...a, bom };
+  if (v < .96) {
+    if (preparo && !parado) { parado = true; preparo.kill('SIGSTOP'); registrar('A live ficou lenta: a preparação de vídeos vai esperar'); }
+    else if (!preparo && Date.now() - lentoAvisado > 30 * 60e3) { lentoAvisado = Date.now(); registrar(`O servidor não está acompanhando a live (${Math.round(v * 100)}% da velocidade): o vídeo pode engasgar`); }
+  } else if (parado && bom >= 6) soltar();
+}, 10e3).unref();
 
 function iniciar(ag, destino) {
   if (live.ativa) return { erro: 'A transmissão já está no ar.' };
@@ -478,7 +495,7 @@ app.get('/api/estado', (req, res) => res.json({
   live: {
     ativa: live.ativa, inicio: live.inicio, fim: live.fim, reinicios: live.reinicios,
     noAr: live.inicio && live.ativa ? (Date.now() - live.inicio) / 1000 : 0,
-    agora: tocandoAgora(), log: live.log.slice(-40), enviando: !!live.proc, semSinal: live.ativa && Date.now() - Math.max(live.inicio, live.sinalEm, inicioServidor) > 15e3,
+    velocidade: live.velocidade || null, agora: tocandoAgora(), log: live.log.slice(-40), enviando: !!live.proc, semSinal: live.ativa && Date.now() - Math.max(live.inicio, live.sinalEm, inicioServidor) > 15e3,
     agendamento: live.agendamento,
   },
   agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),
