@@ -61,9 +61,20 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
     return Math.max(8, (r.pollingIntervalMillis || 0) / 1000, falta / leituras);
   }
 
+  // consulta os inscritos e guarda o resultado da conferência, para aparecer no painel
+  async function consultarInscritos() {
+    try {
+      const r = await yt.inscritos();
+      d.checagem = { em: Date.now(), ok: true, publicos: (r.pageInfo || {}).totalResults ?? null,
+        recentes: (r.items || []).filter(i => i.subscriberSnippet).slice(0, 5).map(i => ({ nome: i.subscriberSnippet.title, em: Date.parse((i.snippet || {}).publishedAt) || 0 })) };
+      return r;
+    } catch (e) { d.checagem = { ...(d.checagem || {}), em: Date.now(), ok: false, erro: e.message }; throw e; }
+    finally { salvar(); }
+  }
+
   async function lerInscritos(ytId) {
     if (!quer('inscrito')) return 60;
-    const r = await yt.inscritos();
+    const r = await consultarInscritos();
     if (d.live !== ytId) return 1;
     const novos = [];
     for (const it of r.items || []) {
@@ -96,5 +107,5 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
   }
   repetir('chat', lerChat);
   repetir('inscritos', lerInscritos);
-  return { ultimos: () => d.ultimos };
+  return { ultimos: () => d.ultimos, checagem: () => d.checagem || null, verificar: consultarInscritos };
 };

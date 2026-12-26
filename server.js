@@ -467,10 +467,18 @@ app.get('/api/estado', (req, res) => res.json({
   agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),
   youtube: yt.publico(),
   audiencia: live.ativa && audiencia && audiencia.ytId === (agenda.find(a => a.id === live.agendamento) || {}).ytId ? audiencia : null,
-  alertas: { disponivel: cartoes.disponivel, noVideo: !!(live.ativa && live.proc && live.comAlertas), ultimos: alertas.ultimos() },
+  alertas: { disponivel: cartoes.disponivel, noVideo: !!(live.ativa && live.proc && live.comAlertas), ultimos: alertas.ultimos(), checagem: alertas.checagem() },
   servidorAgora: Date.now(),
 }));
 
+let verificandoEm = 0;
+app.post('/api/alertas/verificar-inscritos', async (req, res) => {
+  if (!yt.publico().conectado) return res.status(400).json({ erro: 'Conecte o canal em Configurações › YouTube.' });
+  if (Date.now() - verificandoEm < 5000) return res.status(429).json({ erro: 'Aguarde alguns segundos para verificar de novo.' });
+  verificandoEm = Date.now();
+  try { await alertas.verificar(); res.json({ ok: true, checagem: alertas.checagem() }); }
+  catch (e) { res.status(502).json({ erro: 'O YouTube não respondeu: ' + e.message }); }
+});
 app.get('/api/desempenho', (req, res) => res.json(historico.listar()));
 
 app.post('/api/config', (req, res) => {

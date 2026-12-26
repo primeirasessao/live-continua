@@ -184,6 +184,7 @@
   .esp-leg{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--sub);font-size:13px}.esp-leg b{color:var(--txt)}
   .esp-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.esp-leg i:not([class]){box-shadow:inset 0 0 0 1.5px var(--sub2)}
   .esp-nota{color:var(--sub);font-size:13px;line-height:1.5;margin:12px 0 0}.esp-nota.cheio{color:var(--erro);font-weight:700}
+  .vi-lista{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-size:14px}.vi-lista li{display:flex;justify-content:space-between;gap:12px;padding:9px 14px;border-radius:14px;box-shadow:var(--inS)}.vi-lista b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.vi-lista small{color:var(--sub);white-space:nowrap}
   .ag-lista li{flex-wrap:wrap}
   .ag-lista li.no-ar{padding:18px 20px;box-shadow:var(--upS);outline:3px solid #F0493A;outline-offset:-1px;background:color-mix(in srgb,#F0493A 9%,var(--bg))}
   .ag-lista li.no-ar .ag-thumb{height:84px}.ag-lista li.no-ar .nome{font-size:17px}.ag-lista li.no-ar .nome small{font-size:13px}
@@ -567,13 +568,20 @@
           <button class="mini" style="margin-top:18px" data-teste="superchat">Testar na live</button>
         </section>
       </div>
-      <div class="grade g2">
+      <div class="grade g3">
         <section class="cartao">
           <p class="rotulo">Ajustes</p>
           <label class="check"><input type="checkbox" class="ag" data-alerta="mensagem"><span>Mostrar a mensagem escrita pela pessoa</span></label>
           <label>Lugar na tela (vale a partir da próxima live)</label>
           <select class="ag" id="alPosicao"><option value="topo">Em cima, à esquerda</option><option value="base">Embaixo, à esquerda (acima do letreiro)</option></select>
           <div class="total">O YouTube só informa inscritos que deixam as próprias inscrições públicas; os demais não aparecem. Os alertas podem levar alguns segundos, e até cerca de 1 min nas lives muito longas.</div>
+        </section>
+        <section class="cartao">
+          <p class="rotulo">Verificação dos inscritos</p>
+          <div class="yt-status"><span class="yt-ponto" id="viPonto"></span><span id="viTexto">Ainda não verificado</span></div>
+          <p class="esp-nota" id="viNota"></p>
+          <ul id="viLista" class="vi-lista"></ul>
+          <button class="mini" style="margin-top:18px" id="viBotao">Verificar agora</button>
         </section>
         <section class="cartao">
           <p class="rotulo">Últimos alertas</p>
@@ -1070,7 +1078,18 @@ function desenharAlertas() {
     : c.modoTeste ? 'O Modo teste está ligado em Configurações › Transmissão: só os alertas de teste aparecem.' : '';
   $('alAviso').textContent = aviso; $('alAviso').style.display = aviso ? 'block' : 'none';
   $('alUltimos').innerHTML = listaAlertas(a.ultimos, 8);
+  const v = a.checagem, quandoV = v && new Date(v.em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+  $('viPonto').classList.toggle('on', !!(v && v.ok && y.conectado));
+  $('viTexto').textContent = !y.conectado ? 'Canal não conectado' : !v ? 'Ainda não verificado' : v.ok ? `Funcionando · verificado em ${quandoV}` : `Falhou em ${quandoV}`;
+  $('viNota').textContent = !v ? 'Clique em “Verificar agora” para consultar o YouTube.' : !v.ok ? `Resposta do YouTube: ${v.erro}. Durante a live o app tenta de novo sozinho.`
+    : (v.recentes || []).length ? 'Últimos inscritos que o YouTube informa (só quem deixa a inscrição pública):' : 'O YouTube respondeu, mas não informou nenhum inscrito com inscrição pública.';
+  $('viLista').innerHTML = v && v.ok ? (v.recentes || []).map(r => `<li><b>${esc(r.nome)}</b><small>${r.em ? dataHora(r.em) : ''}</small></li>`).join('') : '';
 }
+$('viBotao').onclick = async () => {
+  $('viBotao').disabled = true; $('viBotao').textContent = 'Verificando…';
+  try { await api('/api/alertas/verificar-inscritos', { method:'POST' }); toast('Verificação concluída'); } catch (e) { toast(e.message); }
+  $('viBotao').disabled = false; $('viBotao').textContent = 'Verificar agora'; atualizar();
+};
 
 const gb = b => (b < 1e8 ? Math.round(b / 1e6) + ' MB' : (b / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: b < 1e10 ? 1 : 0 }) + ' GB');
 function desenharEspaco() {
