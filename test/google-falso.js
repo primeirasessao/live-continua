@@ -19,13 +19,14 @@ http.createServer((req, res) => {
     if (p === '/_sub') { subs.unshift(j()); return json(res, 200, {}); }
     if (p === '/_pedidos') return json(res, 200, pedidos);
     if (p === '/yt/liveChat/messages') { pedidos.chat++; const de = Number(q.pageToken || 0); return json(res, 200, { items: chat.slice(de), nextPageToken: String(chat.length), pollingIntervalMillis: 2000 }); }
-    if (p === '/yt/videos') { pedidos.videos = (pedidos.videos || 0) + 1; return json(res, 200, { items: [{ id: q.id, liveStreamingDetails: { concurrentViewers: '37' }, statistics: { likeCount: '12', viewCount: '240' } }] }); }
+    if (p === '/yt/videos') { pedidos.videos = (pedidos.videos || 0) + 1; return json(res, 200, { items: [{ id: q.id, liveStreamingDetails: { concurrentViewers: '37' }, statistics: { likeCount: '12', viewCount: '240' }, status: { uploadStatus: 'processed' }, contentDetails: { duration: db.dur || 'PT49M50S' } }] }); }
     if (p === '/yt/subscriptions') { pedidos.subs++; return json(res, 200, { items: subs.slice(0, 50) }); }
+    if (p === '/_total') { db.total = Number(q.n); return json(res, 200, {}); }
     if (p === '/_db') return json(res, 200, db);
     if (p === '/_recusar') { db.recusarMiniatura = true; return json(res, 200, {}); }
     if (p === '/_encerrar') { db.broadcasts[q.id].status.lifeCycleStatus = 'complete'; return json(res, 200, {}); }
     if (req.headers.authorization !== undefined && !/^Bearer AT/.test(req.headers.authorization)) return json(res, 401, { error: { message: 'token' } });
-    if (p === '/yt/channels') return json(res, 200, { items: [{ id: 'UC1', snippet: { title: 'Liturgia da Palavra de Deus' } }] });
+    if (p === '/yt/channels') return json(res, 200, { items: [{ id: 'UC1', statistics: { subscriberCount: String(db.total || 1660) }, snippet: { title: 'Liturgia da Palavra de Deus' } }] });
     if (p === '/yt/liveStreams' && req.method === 'POST') { const s = { id: id('S'), ...j(), cdn: { ingestionInfo: { ingestionAddress: RTMP, streamName: 'chave-do-app' } } }; db.streams[s.id] = s; return json(res, 200, s); }
     if (p === '/yt/liveStreams') return json(res, 200, { items: db.streams[q.id] ? [db.streams[q.id]] : [] });
     if (p === '/yt/liveBroadcasts' && req.method === 'POST') { const b = { id: id('B'), ...j() }; b.status.lifeCycleStatus = 'created'; b.snippet.liveChatId = 'CHAT' + b.id; db.broadcasts[b.id] = b; return json(res, 200, b); }

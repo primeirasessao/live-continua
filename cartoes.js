@@ -84,7 +84,44 @@ const fila = [];
 let atual = null; // { cartao, quadros, i, parado }
 let k = 1, vazio = null, tela = null, preparando = false;
 
+// Com um marco de inscritos por perto, a camada cobre a tela inteira (yuva420p, 30 qps); senão é só a caixinha dos cartões.
+let cheia = null; // { w, h, x, y, vazio, ultimo, par }
+let festa = null; // { fd, buf }
+const filaFesta = [];
+const comemorar = arquivo => { filaFesta.push(arquivo); };
+function ajustarCheia(alturaVideo, base) {
+  ajustar(alturaVideo);
+  const h = alturaVideo, w = Math.round(h * 16 / 9 / 2) * 2, n = w * h;
+  const v = Buffer.alloc(n * 5 / 2, 0); v.fill(16, 0, n); v.fill(128, n, n * 3 / 2);
+  cheia = { w, h, x: Math.round(w * 0.015 / 2) * 2, y: Math.round((base ? h - tela.height - h * 0.15 : h * 0.03) / 2) * 2, vazio: v, ultimo: v, par: false };
+  return { w, h };
+}
+function naTelaCheia(rgba) { // encaixa a caixinha do cartão na camada inteira
+  const { w, h, x: X, y: Y } = cheia, out = Buffer.from(cheia.vazio), n = w * h, L = tela.width, lw = L & ~1, lh = tela.height & ~1;
+  for (let y = 0; y < lh; y++) for (let x = 0; x < lw; x++) {
+    const p = (y * L + x) * 4, a = rgba[p + 3]; if (!a) continue;
+    const q = (Y + y) * w + X + x; out[q] = 16.5 + .1826 * rgba[p] + .6142 * rgba[p + 1] + .062 * rgba[p + 2]; out[n * 3 / 2 + q] = a;
+    if (!(y & 1) && !(x & 1)) { const c = ((Y + y) >> 1) * (w >> 1) + ((X + x) >> 1);
+      out[n + c] = 128.5 - .1006 * rgba[p] - .3386 * rgba[p + 1] + .4392 * rgba[p + 2]; out[n * 5 / 4 + c] = 128.5 + .4392 * rgba[p] - .3989 * rgba[p + 1] - .0403 * rgba[p + 2]; }
+  }
+  return out;
+}
+let ultimoRgba = null, ultimoCheio = null;
+function quadroCheio() {
+  if (!festa && !atual && filaFesta.length) { const f = filaFesta.shift(); try { festa = { fd: fs.openSync(f, 'r'), buf: Buffer.alloc(cheia.vazio.length) }; } catch (e) { console.log('Comemoração: ' + e.message); } }
+  if (festa) {
+    if (fs.readSync(festa.fd, festa.buf, 0, festa.buf.length, null) === festa.buf.length) return festa.buf;
+    fs.closeSync(festa.fd); festa = null; return cheia.vazio;
+  }
+  cheia.par = !cheia.par; if (!cheia.par) return cheia.ultimo; // cartões a 15 qps: cada quadro vale por dois
+  const q = quadro();
+  if (q === vazio) cheia.ultimo = cheia.vazio;
+  else { if (q !== ultimoRgba) { ultimoRgba = q; ultimoCheio = naTelaCheia(q); } cheia.ultimo = ultimoCheio; }
+  return cheia.ultimo;
+}
+
 function ajustar(alturaVideo) {
+  cheia = null; if (festa) { fs.closeSync(festa.fd); festa = null; }
   k = alturaVideo / 720;
   tela = C.createCanvas(Math.round(LARG * k), Math.round(ALT * k));
   vazio = Buffer.alloc(tela.width * tela.height * 4);
@@ -116,10 +153,10 @@ function alimentar(pipe) {
   let vivo = true;
   const fim = () => { vivo = false; };
   pipe.on('error', fim); pipe.on('close', fim);
-  const passo = () => { if (!vivo) return; let q; try { q = quadro(); } catch (e) { console.log('Alertas: ' + e.message); atual = null; q = vazio; } pipe.write(q, e => { if (!e) setImmediate(passo); }); };
+  const passo = () => { if (!vivo) return; let q; try { q = cheia ? quadroCheio() : quadro(); } catch (e) { console.log('Alertas: ' + e.message); atual = null; q = cheia ? cheia.vazio : vazio; } pipe.write(q, e => { if (!e) setImmediate(passo); }); };
   passo();
 }
 function mostrar(a) { if (!C || !TIPOS[a.tipo]) return false; if (a.tipo === 'inscrito' && fila.length > 12) return false; fila.push(a); return true; }
-const esvaziar = () => { fila.length = 0; atual = null; };
+const esvaziar = () => { fila.length = 0; filaFesta.length = 0; atual = null; };
 
-module.exports = { get disponivel() { return !!C; }, FPS, ajustar, alimentar, mostrar, esvaziar, previa, naFila: () => fila.length + (atual ? 1 : 0) };
+module.exports = { get disponivel() { return !!C; }, FPS, ajustar, ajustarCheia, comemorar, alimentar, mostrar, esvaziar, previa, naFila: () => fila.length + (atual ? 1 : 0) };

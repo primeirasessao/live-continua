@@ -146,7 +146,7 @@
   li .nome small{font-weight:400}
   li .dur{color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
   li .num{width:34px;height:34px;border-radius:50%;box-shadow:var(--inS);display:grid;place-items:center;color:var(--acento2);font-weight:700;font-size:13px;flex-shrink:0}
-  li.passada{opacity:.55}
+  li.passada .ag-thumb,li.passada .ag-quando,li.passada .tag{opacity:.6}
   .tag{font-size:11.5px;padding:4px 10px;border-radius:12px;box-shadow:var(--inS);color:var(--sub);white-space:nowrap;font-weight:600}
   .tag.pronto{color:var(--verde)}
   .tag.erro{color:var(--erro)}
@@ -184,6 +184,15 @@
   .esp-leg{display:flex;flex-wrap:wrap;gap:8px 18px;color:var(--sub);font-size:13px}.esp-leg b{color:var(--txt)}
   .esp-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.esp-leg i:not([class]){box-shadow:inset 0 0 0 1.5px var(--sub2)}
   .esp-nota{color:var(--sub);font-size:13px;line-height:1.5;margin:12px 0 0}.esp-nota.cheio{color:var(--erro);font-weight:700}
+  dialog.medio{width:min(860px,94vw)}
+  @media(max-width:560px){.dt-num{grid-template-columns:repeat(3,1fr)!important;gap:8px!important}.dt-num .metrica{padding:10px 12px}.dt-num b{font-size:15px}.dt-num small{font-size:11.5px}}
+  .dt-num{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:18px}
+  .botao{display:inline-block;padding:12px 20px;border-radius:22px;background:var(--acento);color:#fff;font-weight:700;text-decoration:none}
+  .dt-filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.dt-filtros:empty{display:none}.dt-filtros .sel{box-shadow:var(--inS);color:var(--acento)}
+  .dt-eventos{list-style:none;margin:0;padding:6px 16px;border-radius:20px;box-shadow:var(--in);max-height:340px;overflow:auto}
+  .dt-eventos li{background:none;box-shadow:none;border-radius:0;display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid color-mix(in srgb,var(--sub2) 28%,transparent)}.dt-eventos li:last-child{border:0}
+  .dt-eventos time{color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}.dt-eventos i{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+  .dt-eventos span{flex:1;min-width:0;overflow-wrap:anywhere}.dt-eventos b{display:block;font-size:14.5px}.dt-eventos small{color:var(--sub);font-size:13px}.dt-eventos em{font-style:normal;font-weight:800;white-space:nowrap}.dt-eventos .vazio{justify-content:center;color:var(--sub)}
   .vi-lista{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px;font-size:14px}.vi-lista li{display:flex;justify-content:space-between;gap:12px;padding:9px 14px;border-radius:14px;box-shadow:var(--inS)}.vi-lista b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.vi-lista small{color:var(--sub);white-space:nowrap}
   .ag-lista li{flex-wrap:wrap}
   .ag-lista li.no-ar{padding:18px 20px;box-shadow:var(--upS);outline:3px solid #F0493A;outline-offset:-1px;background:color-mix(in srgb,#F0493A 9%,var(--bg))}
@@ -453,6 +462,7 @@
           <div><label>Começa</label><input class="ag" id="agInicio" type="datetime-local"></div>
           <div><label>Termina</label><input class="ag" id="agFim" type="datetime-local"></div>
         </div>
+        <p class="esp-nota" id="agAviso12" style="display:none;margin:0 0 14px">Esta live passa de 12 horas: ela funciona normalmente, mas o YouTube não costuma guardar a gravação. Para ficar salva no canal, divida em lives de até 12 horas.</p>
         <label>Vídeos desta live <small style="color:var(--sub2)">— giram em loop na ordem abaixo e são apagados do servidor quando a live termina</small></label>
         <div class="soltar" id="agSoltar" style="margin-bottom:14px;padding:22px"><svg class="ic"><use href="#i-nuvem"/></svg><br><b>Arraste os vídeos aqui</b> ou clique para escolher<br><small>MP4, MOV… · padronizados em 1080p · até 8 GB por envio</small>
           <div class="barra" id="agBarra"><i></i></div></div>
@@ -577,6 +587,14 @@
           <div class="total">O YouTube só informa inscritos que deixam as próprias inscrições públicas; os demais não aparecem. Os alertas podem levar alguns segundos, e até cerca de 1 min nas lives muito longas.</div>
         </section>
         <section class="cartao">
+          <p class="rotulo">A cada mil inscritos</p>
+          <div class="esp-num"><b id="mcTotal">—</b><span id="mcFalta"></span></div>
+          <div class="esp-barra"><i class="v" id="mcBarra"></i></div>
+          <label class="check"><input type="checkbox" class="ag" data-alerta="marco"><span>Comemorar na tela ao chegar em <b id="mcProx">mais mil</b></span></label>
+          <p class="esp-nota">Se o canal bater a marca durante uma live, a animação toma a tela por 14 segundos. Se bater entre uma live e outra, ela aparece no começo da próxima.</p>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px"><button class="mini" id="mcPrevia">Ver prévia</button><button class="mini" id="mcTestar">Testar em live privada</button></div>
+        </section>
+        <section class="cartao">
           <p class="rotulo">Verificação dos inscritos</p>
           <div class="yt-status"><span class="yt-ponto" id="viPonto"></span><span id="viTexto">Ainda não verificado</span></div>
           <p class="esp-nota" id="viNota"></p>
@@ -641,6 +659,18 @@
   <div class="rotulo" style="margin:18px 0 0">Descrição no YouTube</div>
   <div class="pv-desc" id="pvDesc"></div>
 </dialog>
+<dialog id="dlgDetalhes" class="medio" aria-labelledby="dtTitulo">
+  <div class="pv-topo"><div><h3 id="dtTitulo"></h3><small id="dtQuando"></small></div><button class="mini" id="dtFechar">Fechar</button></div>
+  <div class="dt-num" id="dtNumeros"></div>
+  <div id="dtGravacao" style="margin-top:18px"></div>
+  <div class="rotulo" style="margin:22px 0 12px">Notificações da live</div>
+  <div class="dt-filtros" id="dtFiltros"></div>
+  <ul class="dt-eventos" id="dtEventos"></ul>
+</dialog>
+<dialog id="dlgMarco" class="medio" aria-labelledby="mcTit">
+  <div class="pv-topo"><h3 id="mcTit">Comemoração</h3><button class="mini" id="mcFechar">Fechar</button></div>
+  <div class="av-video" style="margin-top:16px"><p id="mcEspera">Montando a prévia… na primeira vez leva cerca de um minuto.</p><video id="mcVideo" controls playsinline loop style="display:none;width:100%;height:100%"></video></div>
+</dialog>
 <dialog id="dlgAgora" class="pequeno" aria-labelledby="agoraTitulo">
   <h3>Entrar no ar agora?</h3>
   <p id="agoraTitulo" style="font-weight:700;margin:12px 0 6px"></p>
@@ -703,6 +733,43 @@ const paraInput = ms => { const d = new Date(ms - new Date(ms).getTimezoneOffset
 let agEditando = null, agVideosAtuais = [], agPendentes = [];
 
 const prepAg = a => a.videos.some(id => { const v = estado.biblioteca.find(x => x.id === id); return v && v.status !== 'pronto' && v.status !== 'erro'; });
+// lives que já passaram: o arquivo sai do servidor e fica o link da gravação, quando o YouTube a guarda
+const GRAVACAO = { pronta: 'gravação pronta', processando: 'gravação em processamento no YouTube', indisponivel: 'o YouTube não guardou a gravação', apagada: 'vídeo removido do YouTube' };
+function situacaoGravacao(a) {
+  const g = (estado.gravacoes || {})[a.id];
+  if (!g) return 'vídeo já apagado do servidor';
+  return g.estado === 'pronta' ? `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(g.ytId)}" target="_blank" rel="noopener"><b>▶ assistir no YouTube</b></a>` : GRAVACAO[g.estado];
+}
+const EVENTO = { inscrito: ['Novo inscrito', '#F0493A'], membro: ['Membro', '#2F8A5A'], superchat: ['Super Chat', '#B8862E'], marco: ['Marco do canal', '#E39A34'], queda: ['Queda de sinal', '#8A8279'] };
+let dtTudo = [], dtFiltro = '';
+function desenharEventos() {
+  const l = dtTudo.filter(e => !dtFiltro || e.tipo === dtFiltro), tipos = [...new Set(dtTudo.map(e => e.tipo))];
+  $('dtFiltros').innerHTML = tipos.length > 1 ? ['', ...tipos].map(t => `<button class="mini${t === dtFiltro ? ' sel' : ''}" data-f="${t}" aria-pressed="${t === dtFiltro}">${t ? EVENTO[t][0] : 'Todas'} · ${t ? dtTudo.filter(e => e.tipo === t).length : dtTudo.length}</button>`).join('') : '';
+  $('dtEventos').innerHTML = l.map(e => { const [nome, cor] = EVENTO[e.tipo] || [e.tipo, '#888'];
+    return `<li><time>${new Date(e.em).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' })}</time><i style="background:${cor}"></i><span><b>${esc(e.nome || (e.tipo === 'queda' ? 'O envio caiu e voltou sozinho' : ''))}</b><small>${e.rotulo ? esc(e.rotulo.toLowerCase()) : nome}${e.mensagem ? ` · “${esc(e.mensagem)}”` : ''}</small></span>${e.valor ? `<em>${esc(e.valor)}</em>` : ''}</li>`; }).join('')
+    || '<li class="vazio">Nenhuma notificação nesta live.</li>';
+}
+$('dtFiltros').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { dtFiltro = b.dataset.f; desenharEventos(); } };
+async function detalhesAg(id) {
+  let d; try { d = await api(`/api/lives/${id}/detalhes`); } catch (e) { return toast(e.message); }
+  const dinheiro = Object.entries(d.valores).map(([m, v]) => { try { return v.toLocaleString('pt-BR', { style:'currency', currency: m }); } catch { return `${m} ${v.toFixed(2)}`; } }).join(' + ') || 'R$ 0,00';
+  $('dtTitulo').textContent = d.titulo;
+  $('dtQuando').textContent = `${dataHora(d.inicio)} → ${dataHora(d.fim || Date.now())} · ${{ public:'pública', unlisted:'não listada', private:'privada' }[d.visibilidade]}`;
+  $('dtNumeros').innerHTML = [[horasTxt(d.segundos * 1000), 'no ar'], [d.visualizacoes, 'visualizações'], [d.pico, 'pico de público'], [d.media, 'média assistindo'], [d.curtidas, 'curtidas'], [d.inscritos, 'inscritos'], [d.membros, 'membros'], [d.superchats ? `${dinheiro}` : 0, 'Super Chats'], [d.quedas, 'quedas']]
+    .map(([v, t]) => `<div class="metrica"><b>${typeof v === 'number' ? v.toLocaleString('pt-BR') : esc(v)}</b><small>${t}</small></div>`).join('');
+  $('dtGravacao').innerHTML = !d.ytId ? '' : d.gravacao === 'pronta' ? `<a class="botao" href="https://www.youtube.com/watch?v=${encodeURIComponent(d.ytId)}" target="_blank" rel="noopener">▶ Assistir no YouTube</a>`
+    : `<p class="pv-nota">${{ indisponivel: 'O YouTube não guardou a gravação desta live. Isso acontece com lives de mais de 12 horas.', apagada: 'Este vídeo não está mais no YouTube.', processando: 'O YouTube ainda está processando a gravação. O link aparece aqui quando ficar pronta.' }[d.gravacao] || ''}</p>`;
+  dtTudo = d.eventos; dtFiltro = ''; desenharEventos(); $('dlgDetalhes').showModal();
+}
+$('dtFechar').onclick = () => $('dlgDetalhes').close();
+$('dlgDetalhes').onclick = e => { if (e.target === $('dlgDetalhes')) $('dlgDetalhes').close(); };
+
+function avisoDuracao() {
+  const h = (new Date($('agFim').value) - new Date($('agInicio').value)) / 3600e3;
+  $('agAviso12').style.display = h > 12 ? 'block' : 'none';
+}
+$('agInicio').addEventListener('input', avisoDuracao); $('agFim').addEventListener('input', avisoDuracao);
+
 function desenharAgenda() {
   const { agenda, live: l, biblioteca: b } = estado;
   const agora = Date.now();
@@ -722,19 +789,20 @@ function desenharAgenda() {
       : (a.inicio <= agora ? (a.pulada ? '<span class="tag feita">encerrada por você</span>' : (prepAg(a) ? '<span class="tag proxima">preparando vídeos — já entra no ar</span>' : '<span class="tag erro">não iniciou — veja o registro</span>')) : (a === prox ? '<span class="tag proxima">próxima</span>' : '<span class="tag">programada</span>'));
     const prep = a.videos.filter(id => { const v = b.find(x => x.id === id); return v && v.status !== 'pronto'; }).length;
     const vids = a.videos.length ? `${a.videos.length} vídeo${a.videos.length > 1 ? 's' : ''}${prep ? ` (${prep} preparando)` : ''}: ` + a.videos.map(id => nomes[id] || '?').join(', ')
-      : (passada ? 'vídeos já apagados do servidor' : '⚠ nenhum vídeo — edite e envie os vídeos');
+      : (passada ? '' : '⚠ nenhum vídeo — edite e envie os vídeos');
     const vis = { public: 'pública', unlisted: 'não listada', private: 'privada' }[a.visibilidade || 'public'];
     const ytInfo = a.ytErro ? `<span style="color:#ff8a80"> · YouTube: ${esc(a.ytErro)}</span>`
       : a.ytId ? ` · <a href="https://studio.youtube.com/video/${a.ytId}/livestreaming" target="_blank" style="color:var(--ouro)">abrir no YouTube Studio</a>` : '';
     return `${titulo}<li class="${noAr ? 'no-ar' : passada ? 'passada' : ''}">
       ${a.temMiniatura ? `<img class="ag-thumb" src="/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}" alt="">` : '<span class="ag-thumb vazia">sem miniatura</span>'}
       <span class="ag-quando">${dataHora(a.inicio)} → ${mesmoDia(a.inicio, a.fim) ? hora(a.fim) : dataHora(a.fim)}<small>${hms((a.fim - a.inicio) / 1000)} · ${vis}</small></span>
-      <span class="nome" title="${esc(vids)}"><b>${esc(a.titulo)}</b><br><small style="color:var(--sub)">${esc(vids)}${ytInfo}</small></span>
+      <span class="nome" title="${esc(vids)}"><b>${esc(a.titulo)}</b><br><small style="color:var(--sub)">${passada && !a.videos.length ? situacaoGravacao(a) : esc(vids)}${ytInfo}</small></span>
       ${tag}
       <span class="li-acoes">
       ${noAr ? `<span class="ag-andamento"><span class="barra-ar"><i style="width:${Math.min(100, Math.max(1, (agora - a.inicio) / (a.fim - a.inicio) * 100)).toFixed(1)}%"></i></span><small>termina em ${hms((a.fim - agora) / 1000)}</small></span>` : ''}
       ${noAr ? `<button class="mini entrar" onclick="irPara('aovivo')">Acompanhar</button>` : ''}
       ${passada || noAr ? '' : `<button class="mini" onclick="previaAg('${a.id}')">Ver prévia</button><button class="mini entrar" onclick="agoraAg('${a.id}')">Entrar no ar agora</button>`}
+      ${passada ? `<button class="mini" onclick="detalhesAg('${a.id}')">Detalhes</button>` : ''}
       ${passada ? '' : `<button class="mini" onclick="editarAg('${a.id}')" title="Editar" aria-label="Editar">✎</button>`}
       <button class="mini" onclick="apagarAg('${a.id}')" title="Remover" aria-label="Remover">🗑</button></span></li>`;
   }).join('') : '<div class="vazio">Nada programado ainda. Escolha início e fim acima e clique em Programar.</div>';
@@ -785,7 +853,7 @@ function enviarVideos(files, dono, barra) {
 $('agInicio').onchange = () => {   // sugere 1 hora de duração ao escolher o início
   if (!$('agInicio').value) return;
   const ini = new Date($('agInicio').value).getTime();
-  if (!$('agFim').value || new Date($('agFim').value).getTime() <= ini) $('agFim').value = paraInput(ini + 3600e3);
+  if (!$('agFim').value || new Date($('agFim').value).getTime() <= ini) $('agFim').value = paraInput(ini + 3600e3); avisoDuracao();
 };
 
 function limparAg() {
@@ -802,7 +870,7 @@ function editarAg(id) {
   irPara('agendar');
   const a = estado.agenda.find(x => x.id === id); if (!a) return;
   agEditando = id; agVideosAtuais = [...a.videos]; agPendentes = [];
-  $('agTitulo').value = a.titulo; $('agInicio').value = paraInput(a.inicio); $('agFim').value = paraInput(a.fim);
+  $('agTitulo').value = a.titulo; $('agInicio').value = paraInput(a.inicio); $('agFim').value = paraInput(a.fim); avisoDuracao();
   $('agDescricao').value = a.descricao || ''; $('agVisibilidade').value = a.visibilidade || 'public'; agMiniArquivo = null;
   $('agMiniPrev').style.display = a.temMiniatura ? 'block' : 'none';
   if (a.temMiniatura) $('agMiniPrev').src = `/api/agenda/${a.id}/miniatura?v=${a.miniaturaVersao || 0}`;
@@ -927,7 +995,7 @@ $('btnSalvar').onclick = async () => {
 };
 
 $('btnIniciar').onclick = () => { if ($('btnIniciar').classList.contains('noar')) return irPara('aovivo'); irPara('agendar'); limparAg(); const t = Date.now();
-  $('agInicio').value = paraInput(t); $('agFim').value = paraInput(t + 3600e3);
+  $('agInicio').value = paraInput(t); $('agFim').value = paraInput(t + 3600e3); avisoDuracao();
   $('agTitulo').focus(); toast('Escolha os vídeos e clique em Programar — começa na hora'); };
 $('btnParar').onclick = async () => { if (confirm('Encerrar a transmissão agora?')) { await api('/api/parar', { method:'POST' }); atualizar(); } };
 
@@ -1035,7 +1103,7 @@ function desenharGrafico(l) {
 }
 
 // ---------- ao vivo: vídeo, chat e audiência ----------
-const listaAlertas = (l, n) => l.slice(0, n).map(u => `<li><span class="nome">${esc(u.nome)}<br><small style="color:var(--sub)">${{ inscrito:'novo inscrito', membro:'membro', superchat:'Super Chat' }[u.tipo]} · ${dataHora(u.em)}</small></span>${u.valor ? `<span class="tag proxima">${esc(u.valor)}</span>` : ''}</li>`).join('')
+const listaAlertas = (l, n) => l.slice(0, n).map(u => `<li><span class="nome">${esc(u.nome)}<br><small style="color:var(--sub)">${{ inscrito:'novo inscrito', membro:'membro', superchat:'Super Chat' }[u.tipo] || ''} · ${dataHora(u.em)}</small></span>${u.valor ? `<span class="tag proxima">${esc(u.valor)}</span>` : ''}</li>`).join('')
   || '<div class="vazio">Nenhum alerta ainda.</div>';
 let avCarregado = '';
 function desenharAoVivo() {
@@ -1069,7 +1137,7 @@ function desenharAoVivo() {
 }
 function desenharAlertas() {
   const { alertas: a, config: c, youtube: y, live: l } = estado;
-  document.querySelectorAll('[data-alerta]').forEach(i => { i.checked = c.alertas[i.dataset.alerta]; });
+  document.querySelectorAll('[data-alerta]').forEach(i => { i.checked = c.alertas[i.dataset.alerta] !== false; });
   if (document.activeElement !== $('alPosicao')) $('alPosicao').value = c.alertas.posicao;
   document.querySelectorAll('[data-teste]').forEach(b => { b.disabled = !a.noVideo; });
   const aviso = !a.disponivel ? 'Os alertas não carregaram neste servidor. A live funciona normalmente sem eles.'
@@ -1078,6 +1146,11 @@ function desenharAlertas() {
     : c.modoTeste ? 'O Modo teste está ligado em Configurações › Transmissão: só os alertas de teste aparecem.' : '';
   $('alAviso').textContent = aviso; $('alAviso').style.display = aviso ? 'block' : 'none';
   $('alUltimos').innerHTML = listaAlertas(a.ultimos, 8);
+  const m = estado.marcos || {}, num = n => n.toLocaleString('pt-BR');
+  $('mcTotal').textContent = m.total === null || m.total === undefined ? '—' : num(m.total);
+  $('mcFalta').textContent = m.total ? `faltam cerca de ${num(m.proximo - m.total)} para ${num(m.proximo)}` : 'o total aparece durante a próxima live';
+  $('mcBarra').style.width = m.total ? (m.total - (m.proximo - 1000)) / 10 + '%' : '0'; $('mcProx').textContent = m.proximo ? num(m.proximo) : 'mais mil';
+  $('mcTestar').disabled = !a.noVideo;
   const v = a.checagem, quandoV = v && new Date(v.em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
   $('viPonto').classList.toggle('on', !!(v && v.ok && y.conectado));
   $('viTexto').textContent = !y.conectado ? 'Canal não conectado' : !v ? 'Ainda não verificado' : v.ok ? `Funcionando · verificado em ${quandoV}` : `Falhou em ${quandoV}`;
@@ -1085,6 +1158,18 @@ function desenharAlertas() {
     : (v.recentes || []).length ? 'Últimos inscritos que o YouTube informa (só quem deixa a inscrição pública):' : 'O YouTube respondeu, mas não informou nenhum inscrito com inscrição pública.';
   $('viLista').innerHTML = v && v.ok ? (v.recentes || []).map(r => `<li><b>${esc(r.nome)}</b><small>${r.em ? dataHora(r.em) : ''}</small></li>`).join('') : '';
 }
+$('mcPrevia').onclick = async () => {
+  const n = (estado.marcos || {}).proximo || 2000, v = $('mcVideo');
+  $('mcTit').textContent = `Comemoração de ${n.toLocaleString('pt-BR')} inscritos`; $('mcEspera').textContent = 'Montando a prévia… na primeira vez leva cerca de um minuto.';
+  $('mcEspera').style.display = ''; v.style.display = 'none'; $('dlgMarco').showModal();
+  v.oncanplay = () => { $('mcEspera').style.display = 'none'; v.style.display = 'block'; };
+  v.onerror = () => { if (v.getAttribute('src')) $('mcEspera').textContent = 'Não consegui montar a prévia. Tente de novo em instantes.'; };
+  v.src = '/api/marcos/previa?n=' + n; v.play().catch(() => {});
+};
+$('mcFechar').onclick = () => $('dlgMarco').close();
+$('dlgMarco').onclick = e => { if (e.target === $('dlgMarco')) $('dlgMarco').close(); };
+$('dlgMarco').onclose = () => { $('mcVideo').removeAttribute('src'); $('mcVideo').load(); };
+$('mcTestar').onclick = async () => { try { await api('/api/marcos/testar', { method:'POST' }); toast('A comemoração aparece na live em alguns instantes'); } catch (e) { toast(e.message); } };
 $('viBotao').onclick = async () => {
   $('viBotao').disabled = true; $('viBotao').textContent = 'Verificando…';
   try { await api('/api/alertas/verificar-inscritos', { method:'POST' }); toast('Verificação concluída'); } catch (e) { toast(e.message); }

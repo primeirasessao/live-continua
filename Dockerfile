@@ -12,7 +12,7 @@ ENV TZ=America/Fortaleza NODE_ENV=production DATA_DIR=/data
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json ./
-COPY server.js youtube.js alertas.js cartoes.js historico.js ./
+COPY server.js youtube.js alertas.js cartoes.js historico.js marcos.js marco.js ./
 COPY fontes ./fontes
 COPY public ./public
 COPY publico ./publico

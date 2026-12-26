@@ -47,7 +47,7 @@ const PADRAO = {
   vinheta: '',           // id de um vídeo da biblioteca tocado entre os demais
   letreiro: '',
   usarLogo: true,
-  alertas: { inscrito: true, membro: true, superchat: true, mensagem: true, posicao: 'topo' }, // cartões sobre o vídeo
+  alertas: { inscrito: true, membro: true, superchat: true, mensagem: true, marco: true, posicao: 'topo' }, // cartões sobre o vídeo
   modoTeste: false,      // grava em arquivo em vez de enviar ao YouTube
 };
 let config = { ...PADRAO, ...ler(F.config, {}) };
@@ -140,10 +140,22 @@ const yt = require('./youtube')({ arquivo: path.join(DATA, 'youtube.json'), regi
 const historico = require('./historico')({ arquivo: path.join(DATA, 'historico.json'), yt });
 const cartoes = require('./cartoes');
 const alertas = require('./alertas')({
-  arquivo: path.join(DATA, 'alertas.json'), yt, live, config: () => config, registrar, contar: historico.contar,
+  arquivo: path.join(DATA, 'alertas.json'), yt, live, config: () => config, registrar, contar: historico.contar, evento: historico.evento,
   mostrar: a => live.comAlertas && cartoes.mostrar(a), // no modo Econômico só conta e lista, sem desenhar
   transmissaoAtual: () => (live.ativa && live.proc && yt.conectado() && !config.modoTeste
     ? (agenda.find(a => a.id === live.agendamento) || {}).ytId : null),
+});
+
+historico.semear(alertas.ultimos());
+// troca a transmissão por outra igual, com a camada de tela inteira; leva um instante e não conta como queda
+const relancar = () => new Promise(ok => {
+  if (!live.proc) return ok();
+  live.trocando = true; live.proc.once('close', () => setImmediate(ok)); live.proc.kill('SIGINT');
+});
+const marcos = require('./marcos')({
+  dir: path.join(DATA, 'marcos'), arquivo: path.join(DATA, 'marcos.json'), yt, live, config: () => config, registrar, evento: historico.evento, cartoes, relancar,
+  transmissaoAtual: () => (live.ativa && live.proc && yt.conectado() && !config.modoTeste ? (agenda.find(a => a.id === live.agendamento) || {}).ytId : null),
+  videoDeFundo: () => { const v = biblioteca.find(x => x.status === 'pronto' && x.duracao > 40); return v ? path.join(DIR.prontos, v.id + '.mp4') : null; },
 });
 
 // audiência da live no ar, lida uma vez por minuto
@@ -192,8 +204,9 @@ function argumentosFfmpeg(segundosRestantes) {
     if (temLogo) a.push('-i', F.logo);
     let caixa = null;
     if (live.comAlertas) {
-      caixa = cartoes.ajustar(H);
-      a.push('-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${caixa.w}x${caixa.h}`, '-r', String(cartoes.FPS), '-i', 'pipe:3');
+      live.festa = live.festa || marcos.perto();
+      caixa = live.festa ? cartoes.ajustarCheia(H, config.alertas.posicao === 'base') : cartoes.ajustar(H);
+      a.push('-f', 'rawvideo', '-pix_fmt', live.festa ? 'yuva420p' : 'rgba', '-s', `${caixa.w}x${caixa.h}`, '-r', live.festa ? '30' : String(cartoes.FPS), '-i', 'pipe:3');
     }
     const fs_ = Math.round(H * 0.045);
     let g = `[0:v]scale=${W}:${H},fps=30[v0]`;
@@ -210,7 +223,7 @@ function argumentosFfmpeg(segundosRestantes) {
     }
     if (caixa) { // cartões de alerta por cima de tudo; se o pipe fechar, o vídeo continua
       const y = config.alertas.posicao === 'base' ? H - caixa.h - Math.round(H * 0.15) : Math.round(H * 0.03);
-      g += `;[${ult}][${temLogo ? 2 : 1}:v]overlay=${Math.round(W * 0.015)}:${y}:eof_action=pass[v3]`;
+      g += `;[${ult}][${temLogo ? 2 : 1}:v]overlay=${live.festa ? '0:0:format=yuv420' : `${Math.round(W * 0.015)}:${y}`}:eof_action=pass[v3]`;
       ult = 'v3';
     }
     a.push('-filter_complex', g, '-map', `[${ult}]`, '-map', '0:a',
@@ -246,6 +259,7 @@ function lancar() {
   p.on('close', code => {
     live.proc = null;
     if (live.parando) return;
+    if (live.trocando) { live.trocando = false; if (live.ativa) return lancar(); }
     if (live.fim && Date.now() >= live.fim - 2000) return encerrar('Tempo programado concluído');
     live.reinicios++; historico.queda();
     // envio que nem começou: conta a falha e, se insistir, tenta sem os cartões de alerta
@@ -267,7 +281,7 @@ function iniciar(ag, destino) {
   Object.assign(live, {
     ativa: true, parando: false, inicio: Date.now(),
     fim: ag ? ag.fim : (config.horas > 0 ? Date.now() + config.horas * 3600e3 : null),
-    reinicios: 0, segundos: 0, falhas: 0, semAlertas: false, agendamento: ag ? ag.id : null, ids, destino: destino || null,
+    reinicios: 0, segundos: 0, falhas: 0, semAlertas: false, festa: false, trocando: false, agendamento: ag ? ag.id : null, ids, destino: destino || null,
   });
   gravar(F.sessao, { ativa: true, inicio: live.inicio, fim: live.fim, agendamento: live.agendamento, ids, destino: live.destino });
   if (!config.modoTeste) historico.abrir(ag, live.inicio);
@@ -468,6 +482,7 @@ app.get('/api/estado', (req, res) => res.json({
   youtube: yt.publico(),
   audiencia: live.ativa && audiencia && audiencia.ytId === (agenda.find(a => a.id === live.agendamento) || {}).ytId ? audiencia : null,
   alertas: { disponivel: cartoes.disponivel, noVideo: !!(live.ativa && live.proc && live.comAlertas), ultimos: alertas.ultimos(), checagem: alertas.checagem() },
+  marcos: marcos.estado(), gravacoes: historico.gravacoes(),
   servidorAgora: Date.now(),
 }));
 
@@ -479,6 +494,22 @@ app.post('/api/alertas/verificar-inscritos', async (req, res) => {
   try { await alertas.verificar(); res.json({ ok: true, checagem: alertas.checagem() }); }
   catch (e) { res.status(502).json({ erro: 'O YouTube não respondeu: ' + e.message }); }
 });
+app.get('/api/lives/:ag/detalhes', (req, res) => {
+  const x = historico.detalhes(req.params.ag);
+  x ? res.json(x) : res.status(404).json({ erro: 'Não há registro desta live: ela não chegou a entrar no ar.' });
+});
+const numeroMarco = v => (/^[1-9]\d{0,3}000$/.test(String(v)) ? Number(v) : null);
+app.get('/api/marcos/previa', async (req, res) => {
+  const n = numeroMarco(req.query.n || marcos.proximo() || 2000); if (!n) return res.status(400).json({ erro: 'Número inválido' });
+  try { res.sendFile(await marcos.previa(n)); } catch (e) { res.status(500).json({ erro: 'Não consegui montar a prévia: ' + e.message }); }
+});
+app.post('/api/marcos/testar', async (req, res) => {
+  if (!(live.ativa && live.proc && live.comAlertas)) return res.status(400).json({ erro: 'O teste precisa de uma live no ar no modo Completo.' });
+  const ag = agenda.find(a => a.id === live.agendamento) || {};
+  if (!config.modoTeste && ag.visibilidade !== 'private') return res.status(400).json({ erro: 'Só dá para testar em live privada: o público veria a comemoração. Use “Ver prévia”.' });
+  marcos.tocar(numeroMarco(req.body && req.body.n) || marcos.proximo() || 2000).catch(e => registrar('Comemoração: ' + e.message));
+  res.json({ ok: true });
+});
 app.get('/api/desempenho', (req, res) => res.json(historico.listar()));
 
 app.post('/api/config', (req, res) => {
@@ -486,7 +517,7 @@ app.post('/api/config', (req, res) => {
   for (const k of ['rtmpUrl', 'qualidade', 'modo', 'vinheta', 'letreiro']) if (typeof b[k] === 'string') config[k] = b[k].trim();
   for (const k of ['embaralhar', 'usarLogo', 'modoTeste']) if (typeof b[k] === 'boolean') config[k] = b[k];
   if (b.alertas && typeof b.alertas === 'object') {
-    for (const k of ['inscrito', 'membro', 'superchat', 'mensagem']) if (typeof b.alertas[k] === 'boolean') config.alertas[k] = b.alertas[k];
+    for (const k of ['inscrito', 'membro', 'superchat', 'mensagem', 'marco']) if (typeof b.alertas[k] === 'boolean') config.alertas[k] = b.alertas[k];
     if (['topo', 'base'].includes(b.alertas.posicao)) config.alertas.posicao = b.alertas.posicao;
   }
   if (b.horas !== undefined) config.horas = Math.max(0, Number(b.horas) || 0);

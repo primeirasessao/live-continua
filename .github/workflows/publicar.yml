@@ -50,6 +50,14 @@ jobs:
           sleep 15
           curl -fsS $B/api/estado | jq -e '.live.ativa and .live.enviando and .live.reinicios == 0 and .alertas.noVideo' || { docker logs prova; exit 1; }
           docker exec prova sh -c 'ls -la /data/teste_saida.flv && test $(stat -c %s /data/teste_saida.flv) -gt 500000' || { docker logs prova; exit 1; }
+      - name: Comemorar um marco de inscritos na imagem
+        run: |
+          B=http://localhost:8080
+          curl -fsS -X POST $B/api/marcos/testar || { docker logs prova; exit 1; }
+          sleep 60
+          docker logs prova 2>&1 | grep -i "Comemora" && exit 1
+          curl -fsS $B/api/estado | jq -e '.live.ativa and .live.enviando and .live.reinicios == 0 and (.live.semSinal | not)' || { docker logs prova; exit 1; }
+          curl -fsS -o previa.mp4 "$B/api/marcos/previa?n=2000" && test $(stat -c %s previa.mp4) -gt 300000 || { docker logs prova; exit 1; }
       - uses: docker/build-push-action@v6
         with:
           context: .

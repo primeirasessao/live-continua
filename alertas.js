@@ -2,9 +2,9 @@
 // A cota da API é de 10.000 unidades/dia (zera à meia-noite do Pacífico) e cada leitura do chat custa 5,
 // então o intervalo se ajusta à duração que falta: lives curtas ficam rápidas, 24 h ficam mais espaçadas.
 const fs = require('fs');
-const COTA_CHAT = 5000, CUSTO_CHAT = 5;
+const COTA_CHAT = 4600, CUSTO_CHAT = 5;
 
-module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoAtual, mostrar, registrar, contar }) {
+module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoAtual, mostrar, registrar, contar, evento }) {
   let d = {}; try { d = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch {}
   d = { dia: '', gasto: 0, live: '', chat: {}, inscritos: [], ultimos: [], ...d };
   const salvar = () => { fs.writeFileSync(arquivo + '.tmp', JSON.stringify(d)); fs.renameSync(arquivo + '.tmp', arquivo); };
@@ -53,7 +53,7 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
     for (const m of r.items || []) {
       if (d.chat.vistos.includes(m.id) || Date.parse(m.snippet.publishedAt) < d.chat.desde) continue;
       const a = doChat(m); if (!a) continue;
-      d.chat.vistos.push(m.id); contar(a.tipo, 1, a.quantia, a.moeda); avisar(a);
+      d.chat.vistos.push(m.id); contar(a.tipo, 1, a.quantia, a.moeda); evento(a); avisar(a);
     }
     d.chat.vistos = d.chat.vistos.slice(-500); d.chat.pagina = r.nextPageToken || ''; salvar();
     const falta = Math.min(ateZerar(), live.fim ? (live.fim - Date.now()) / 1000 : Infinity);
@@ -84,7 +84,8 @@ module.exports = function criarAlertas({ arquivo, yt, live, config, transmissaoA
     }
     if (novos.length) contar('inscrito', novos.length);
     d.base = true; d.inscritos = d.inscritos.slice(-5000); salvar();
-    novos.reverse().slice(0, 5).forEach(avisar);
+    novos.reverse().forEach(evento);
+    novos.slice(0, 5).forEach(avisar);
     if (novos.length > 5) avisar({ tipo: 'inscrito', rotulo: 'NOVOS INSCRITOS', nome: `+${novos.length - 5} pessoas`, detalhe: 'Que alegria ter vocês aqui!' });
     return 60;
   }

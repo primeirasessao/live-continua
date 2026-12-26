@@ -182,9 +182,14 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
     const n = v => (v === undefined ? null : Number(v));
     return { assistindo: n((it.liveStreamingDetails || {}).concurrentViewers), curtidas: n((it.statistics || {}).likeCount), visualizacoes: n((it.statistics || {}).viewCount) };
   }
+  async function totalInscritos() {
+    const s = (((await chamar('GET', '/channels?part=statistics&mine=true')).items || [])[0] || {}).statistics || {};
+    return s.hiddenSubscriberCount || s.subscriberCount === undefined ? null : Number(s.subscriberCount);
+  }
   async function estatisticas(ids) {
-    const r = await chamar('GET', '/videos?part=statistics&maxResults=50&id=' + ids.join(','));
-    return Object.fromEntries((r.items || []).map(i => [i.id, Number((i.statistics || {}).viewCount || 0)]));
+    const r = await chamar('GET', '/videos?part=statistics,status,contentDetails&maxResults=50&id=' + ids.join(','));
+    return Object.fromEntries((r.items || []).map(i => [i.id, { vistas: Number((i.statistics || {}).viewCount || 0),
+      processado: (i.status || {}).uploadStatus === 'processed', temDuracao: /[1-9]/.test((i.contentDetails || {}).duration || '') }]));
   }
   const inscritos = () => chamar('GET', '/subscriptions?part=snippet,subscriberSnippet&myRecentSubscribers=true&maxResults=50');
 
@@ -206,5 +211,5 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
   });
 
   return { conectado, urlAutorizacao, concluirAutorizacao, definirCredenciais, desconectar, publico,
-    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream, chatDaLive, mensagens, inscritos, audiencia, estatisticas };
+    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream, chatDaLive, mensagens, inscritos, totalInscritos, audiencia, estatisticas };
 };
