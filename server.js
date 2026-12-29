@@ -275,7 +275,10 @@ function lancar() {
   p.on('close', code => {
     live.proc = null;
     if (live.parando) return;
-    if (live.trocando) { live.trocando = false; if (live.ativa) return lancar(); }
+    if (live.trocando) {
+      const pausa = live.pausa || 0; live.trocando = false; live.pausa = 0;
+      if (live.ativa) return pausa ? setTimeout(() => { if (live.ativa && !live.proc) lancar(); }, pausa) : lancar();
+    }
     if (live.fim && Date.now() >= live.fim - 2000) return encerrar('Tempo programado concluído');
     live.reinicios++; historico.queda();
     // envio que nem começou: conta a falha e, se insistir, tenta sem os cartões de alerta
@@ -321,6 +324,7 @@ function iniciar(ag, destino) {
   lancar();
   return { ok: true };
 }
+const PAUSA_CHAVE = Number(process.env.PAUSA_CHAVE_MS || 20e3);
 const ESPERA_ENTRADA = Number(process.env.ESPERA_ENTRADA_MS || 45e3);
 const quando = ms => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' });
 
@@ -394,6 +398,11 @@ async function iniciarAgendada(ag) {
       if (!ag.ytId) { await sincronizarYouTube(ag); }
       if (!ag.ytId) throw new Error(ag.ytErro || 'não consegui criar a transmissão');
       const s = await yt.vincular(ag.ytId);
+      // lives coladas: se o vídeo novo chega antes de o YouTube largar o anterior, a live nova não começa
+      for (let i = 0; i < 9 && await yt.chaveOcupada().catch(() => false); i++) {
+        if (!i) registrar('Esperando o YouTube fechar a live anterior para começar a próxima');
+        await new Promise(r => setTimeout(r, PAUSA_CHAVE / 2));
+      }
       destino = `${s.url.replace(/\/+$/, '')}/${s.chave}`;
     } catch (e) {
       registrar(`YouTube: ${e.message}` + (config.streamKey ? ' — usando a chave de transmissão padrão' : ''));
@@ -441,13 +450,13 @@ setInterval(async () => {
 }, 60e3);
 // o vídeo sai daqui, mas o início automático do YouTube às vezes não dispara (lives coladas, mesma chave):
 // confere até ver a transmissão no ar e, se ela ficar em “aguardando”, coloca no ar por conta própria
-const entrada = { ytId: null, ok: false, tentativas: 0, proxima: 0 };
+const entrada = { ytId: null, ok: false, tentativas: 0, recusas: 0, proxima: 0, trocas: {} };
 let conferindoEntrada = false;
 setInterval(async () => {
   if (conferindoEntrada || !live.ativa || !live.proc || !live.agendamento || !yt.conectado() || config.modoTeste) return;
   const ag = agenda.find(a => a.id === live.agendamento);
   if (!ag || !ag.ytId) return;
-  if (entrada.ytId !== ag.ytId) Object.assign(entrada, { ytId: ag.ytId, ok: false, tentativas: 0, proxima: Date.now() + ESPERA_ENTRADA });
+  if (entrada.ytId !== ag.ytId) Object.assign(entrada, { ytId: ag.ytId, ok: false, tentativas: 0, recusas: 0, proxima: Date.now() + ESPERA_ENTRADA });
   if (entrada.ok || Date.now() < entrada.proxima || Date.now() - live.sinalEm > 15e3) return;
   conferindoEntrada = true;
   const ytId = ag.ytId;
@@ -462,15 +471,29 @@ setInterval(async () => {
       entrada.proxima = Date.now() + (entrada.tentativas < 10 ? 60e3 : 15 * 60e3);
       if (entrada.tentativas === 1) registrar(`YouTube não começou “${ag.titulo}” sozinho — colocando no ar pelo app`);
       if (st === 'created') await yt.vincular(ytId);
-      await yt.porNoAr(ytId);
+      try { await yt.porNoAr(ytId); }
+      catch (e) {
+        // transmissão travada no YouTube (“Invalid transition”): troca por uma nova, com o mesmo título e capa
+        if (e.motivo === 'invalidTransition' && ++entrada.recusas >= 2 && (entrada.trocas[ag.id] || 0) < 2) { await trocarTransmissao(ag, ytId); return; }
+        throw e;
+      }
       entrada.proxima = Date.now() + 15e3;
     } else entrada.proxima = Date.now() + 15e3; // liveStarting: já está entrando
   } catch (e) {
     entrada.proxima = Math.max(entrada.proxima, Date.now() + 30e3);
     if (entrada.tentativas === 1 || entrada.tentativas === 10) registrar(`YouTube: ainda não consegui pôr “${ag.titulo}” no ar — ${e.message}`);
   }
-  conferindoEntrada = false;
+  finally { conferindoEntrada = false; }
 }, 5000);
+async function trocarTransmissao(ag, velha) {
+  entrada.trocas[ag.id] = (entrada.trocas[ag.id] || 0) + 1;
+  registrar(`YouTube travou a transmissão de “${ag.titulo}” — abrindo outra no lugar dela`);
+  ag.ytId = null; await sincronizarYouTube(ag);
+  if (!ag.ytId) { ag.ytId = velha; salvarAgenda(); throw new Error(ag.ytErro || 'não consegui abrir outra transmissão'); }
+  await yt.vincular(ag.ytId);
+  if (live.proc && live.agendamento === ag.id) { live.pausa = PAUSA_CHAVE; await relancar(); } // o início automático precisa ver o vídeo chegar de novo
+  await yt.apagarTransmissao(velha).catch(() => {}); // nunca foi ao ar
+}
 setInterval(conferirAgenda, 5000);
 setTimeout(conferirAgenda, 5000);
 

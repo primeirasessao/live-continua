@@ -206,6 +206,13 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
   // tira do “aguardando” uma transmissão que o início automático do YouTube deixou para trás
   const porNoAr = ytId => chamar('POST', `/liveBroadcasts/transition?broadcastStatus=live&id=${ytId}&part=status`);
 
+  // o YouTube ainda está recebendo (ou acha que está) o vídeo da live anterior nesta chave?
+  async function chaveOcupada() {
+    if (!d.stream || !d.stream.id) return false;
+    const r = await chamar('GET', '/liveStreams?part=status&id=' + d.stream.id);
+    return (((r.items || [])[0] || {}).status || {}).streamStatus === 'active';
+  }
+
   const publico = () => ({
     credenciais: !!(d.clientId && d.clientSecret),
     clientIdFinal: d.clientId ? d.clientId.slice(0, 12) + '…' : '',
@@ -214,5 +221,5 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
   });
 
   return { conectado, urlAutorizacao, concluirAutorizacao, definirCredenciais, desconectar, publico,
-    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, porNoAr, garantirStream, chatDaLive, mensagens, inscritos, totalInscritos, audiencia, estatisticas };
+    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, porNoAr, chaveOcupada, garantirStream, chatDaLive, mensagens, inscritos, totalInscritos, audiencia, estatisticas };
 };
