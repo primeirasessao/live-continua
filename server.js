@@ -273,7 +273,7 @@ function lancar() {
   });
   p.stderr.on('data', d => { erro = (erro + d).slice(-1500); });
   p.on('close', code => {
-    live.proc = null;
+    live.proc = null; if (!config.modoTeste) ultimoEnvio = Date.now();
     if (live.parando) return;
     if (live.trocando) {
       const pausa = live.pausa || 0; live.trocando = false; live.pausa = 0;
@@ -324,7 +324,9 @@ function iniciar(ag, destino) {
   lancar();
   return { ok: true };
 }
-const PAUSA_CHAVE = Number(process.env.PAUSA_CHAVE_MS || 20e3);
+// o YouTube só dá início a uma live nova depois de ficar uns 2 minutos sem receber vídeo na mesma chave
+const PAUSA_CHAVE = Number(process.env.PAUSA_CHAVE_MS || 150e3);
+let ultimoEnvio = 0;
 const ESPERA_ENTRADA = Number(process.env.ESPERA_ENTRADA_MS || 45e3);
 const quando = ms => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' });
 
@@ -398,11 +400,10 @@ async function iniciarAgendada(ag) {
       if (!ag.ytId) { await sincronizarYouTube(ag); }
       if (!ag.ytId) throw new Error(ag.ytErro || 'não consegui criar a transmissão');
       const s = await yt.vincular(ag.ytId);
-      // lives coladas: se o vídeo novo chega antes de o YouTube largar o anterior, a live nova não começa
-      for (let i = 0; i < 9 && await yt.chaveOcupada().catch(() => false); i++) {
-        if (!i) registrar('Esperando o YouTube fechar a live anterior para começar a próxima');
-        await new Promise(r => setTimeout(r, PAUSA_CHAVE / 2));
-      }
+      // lives coladas: se o vídeo novo chega antes de o YouTube largar o anterior, a live nova fica em “aguardando”
+      const falta = ultimoEnvio + PAUSA_CHAVE - Date.now();
+      if (falta > 0) { registrar(`Esperando ${Math.ceil(falta / 1000)} s para o YouTube fechar a live anterior`); await new Promise(r => setTimeout(r, falta)); }
+      for (let i = 0; i < 12 && await yt.chaveOcupada().catch(() => false); i++) await new Promise(r => setTimeout(r, 10e3));
       destino = `${s.url.replace(/\/+$/, '')}/${s.chave}`;
     } catch (e) {
       registrar(`YouTube: ${e.message}` + (config.streamKey ? ' — usando a chave de transmissão padrão' : ''));
