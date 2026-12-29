@@ -321,6 +321,7 @@ function iniciar(ag, destino) {
   lancar();
   return { ok: true };
 }
+const ESPERA_ENTRADA = Number(process.env.ESPERA_ENTRADA_MS || 45e3);
 const quando = ms => new Date(ms).toLocaleString('pt-BR', { timeZone: 'America/Fortaleza', dateStyle: 'short', timeStyle: 'short' });
 
 function encerrar(motivo) {
@@ -438,6 +439,38 @@ setInterval(async () => {
     }
   } catch (e) { /* tenta de novo no próximo minuto */ }
 }, 60e3);
+// o vídeo sai daqui, mas o início automático do YouTube às vezes não dispara (lives coladas, mesma chave):
+// confere até ver a transmissão no ar e, se ela ficar em “aguardando”, coloca no ar por conta própria
+const entrada = { ytId: null, ok: false, tentativas: 0, proxima: 0 };
+let conferindoEntrada = false;
+setInterval(async () => {
+  if (conferindoEntrada || !live.ativa || !live.proc || !live.agendamento || !yt.conectado() || config.modoTeste) return;
+  const ag = agenda.find(a => a.id === live.agendamento);
+  if (!ag || !ag.ytId) return;
+  if (entrada.ytId !== ag.ytId) Object.assign(entrada, { ytId: ag.ytId, ok: false, tentativas: 0, proxima: Date.now() + ESPERA_ENTRADA });
+  if (entrada.ok || Date.now() < entrada.proxima || Date.now() - live.sinalEm > 15e3) return;
+  conferindoEntrada = true;
+  const ytId = ag.ytId;
+  try {
+    const st = await yt.situacao(ytId);
+    if (st === 'live') {
+      entrada.ok = true;
+      if (entrada.tentativas) registrar(`YouTube: “${ag.titulo}” está no ar`);
+    } else if (['created', 'ready', 'testing'].includes(st)) {
+      entrada.tentativas++;
+      // cada tentativa gasta cota: depois de 10 minutos, só a cada 15
+      entrada.proxima = Date.now() + (entrada.tentativas < 10 ? 60e3 : 15 * 60e3);
+      if (entrada.tentativas === 1) registrar(`YouTube não começou “${ag.titulo}” sozinho — colocando no ar pelo app`);
+      if (st === 'created') await yt.vincular(ytId);
+      await yt.porNoAr(ytId);
+      entrada.proxima = Date.now() + 15e3;
+    } else entrada.proxima = Date.now() + 15e3; // liveStarting: já está entrando
+  } catch (e) {
+    entrada.proxima = Math.max(entrada.proxima, Date.now() + 30e3);
+    if (entrada.tentativas === 1 || entrada.tentativas === 10) registrar(`YouTube: ainda não consegui pôr “${ag.titulo}” no ar — ${e.message}`);
+  }
+  conferindoEntrada = false;
+}, 5000);
 setInterval(conferirAgenda, 5000);
 setTimeout(conferirAgenda, 5000);
 

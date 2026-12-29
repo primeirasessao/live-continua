@@ -203,6 +203,9 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
     try { await chamar('POST', `/liveBroadcasts/transition?broadcastStatus=complete&id=${ytId}&part=status`); } catch { /* o YouTube já encerra sozinho */ }
   }
 
+  // tira do “aguardando” uma transmissão que o início automático do YouTube deixou para trás
+  const porNoAr = ytId => chamar('POST', `/liveBroadcasts/transition?broadcastStatus=live&id=${ytId}&part=status`);
+
   const publico = () => ({
     credenciais: !!(d.clientId && d.clientSecret),
     clientIdFinal: d.clientId ? d.clientId.slice(0, 12) + '…' : '',
@@ -211,5 +214,5 @@ module.exports = function criarYouTube({ arquivo, registrar }) {
   });
 
   return { conectado, urlAutorizacao, concluirAutorizacao, definirCredenciais, desconectar, publico,
-    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, garantirStream, chatDaLive, mensagens, inscritos, totalInscritos, audiencia, estatisticas };
+    criarTransmissao, atualizarTransmissao, apagarTransmissao, enviarMiniatura, situacao, vincular, concluir, porNoAr, garantirStream, chatDaLive, mensagens, inscritos, totalInscritos, audiencia, estatisticas };
 };

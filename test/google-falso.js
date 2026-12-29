@@ -35,7 +35,8 @@ http.createServer((req, res) => {
       v.snippet = b.snippet; v.status = { ...v.status, ...b.status, lifeCycleStatus: v.status.lifeCycleStatus }; return json(res, 200, v); }
     if (p === '/yt/liveBroadcasts' && req.method === 'DELETE') { delete db.broadcasts[q.id]; res.writeHead(204); return res.end(); }
     if (p === '/yt/liveBroadcasts') return json(res, 200, { items: db.broadcasts[q.id] ? [db.broadcasts[q.id]] : [] });
-    if (p === '/yt/liveBroadcasts/bind') { db.broadcasts[q.id].stream = q.streamId; db.broadcasts[q.id].status.lifeCycleStatus = 'live'; return json(res, 200, {}); }
+    if (p === '/yt/liveBroadcasts/bind') { db.broadcasts[q.id].stream = q.streamId; db.broadcasts[q.id].status.lifeCycleStatus = db.semInicio ? 'ready' : 'live'; return json(res, 200, {}); }
+    if (p === '/_seminicio') { db.semInicio = q.n !== '0'; return json(res, 200, {}); }
     if (p === '/yt/liveBroadcasts/transition') { db.broadcasts[q.id].status.lifeCycleStatus = q.broadcastStatus; return json(res, 200, {}); }
     if (p === '/up/thumbnails/set') { if (db.recusarMiniatura) return json(res, 403, { error: { message: 'x', errors: [{ reason: 'forbidden' }] } });
       db.thumbs[q.videoId] = body.length + ' bytes ' + req.headers['content-type']; return json(res, 200, {}); }
