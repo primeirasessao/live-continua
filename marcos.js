@@ -10,7 +10,7 @@ module.exports = function criarMarcos({ dir, arquivo, yt, live, config, registra
   for (const f of fs.readdirSync(dir)) if (f.endsWith('.tmp')) fs.rmSync(path.join(dir, f), { force: true });
   let d = {}; try { d = JSON.parse(fs.readFileSync(arquivo, 'utf8')); } catch {}
   const salvar = () => { fs.writeFileSync(arquivo + '.tmp', JSON.stringify(d)); fs.renameSync(arquivo + '.tmp', arquivo); };
-  const altura = () => (config().qualidade === '1080p' ? 1080 : 720);
+  const altura = () => (live.proc && live.festa && live.altura ? live.altura : config().qualidade === '720p' ? 720 : 1080); // igual à da live no ar; em 2K a comemoração sai em 1080p
   const proximo = () => (d.n === undefined ? null : (Math.floor(Math.max(d.n, d.marco || 0) / 1000) + 1) * 1000);
   const falta = () => (d.n === undefined ? Infinity : proximo() - d.n);
   const perto = () => falta() <= PERTO;

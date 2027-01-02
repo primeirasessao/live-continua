@@ -41,7 +41,7 @@ const PADRAO = {
   streamKey: '',
   playlist: [],          // ids em ordem
   horas: 0,              // 0 = sem parar
-  qualidade: '720p',     // 720p | 1080p
+  qualidade: '1440p',    // 720p | 1080p | 1440p (2K)
   modo: 'completo',      // completo (logo + letreiro) | economico (sem reprocessar)
   embaralhar: false,
   vinheta: '',           // id de um vídeo da biblioteca tocado entre os demais
@@ -52,6 +52,8 @@ const PADRAO = {
 };
 let config = { ...PADRAO, ...ler(F.config, {}) };
 config.alertas = { ...PADRAO.alertas, ...config.alertas };
+if (!config.passouPara2k) { config.qualidade = '1440p'; config.passouPara2k = true; gravar(F.config, config); } // uma vez só: depois vale a escolha do painel
+const TELAS = { '720p': [1280, 720], '1080p': [1920, 1080], '1440p': [2560, 1440] };
 let biblioteca = ler(F.biblioteca, []);
 const salvarConfig = () => gravar(F.config, config);
 const salvarBiblioteca = () => gravar(F.biblioteca, biblioteca);
@@ -108,11 +110,11 @@ async function processarFila() {
     if (!info || !info.temVideo) { item.status = 'erro'; item.erro = 'Arquivo sem vídeo ou inválido'; salvarBiblioteca(); continue; }
     const args = ['-y', '-hide_banner', '-loglevel', 'error', '-i', origem];
     if (!info.temAudio) args.push('-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
-    const [PW, PH] = config.qualidade === '1080p' ? [1920, 1080] : [1280, 720];
+    const [PW, PH] = TELAS[config.qualidade] || TELAS['720p'];
     args.push(
       '-map', '0:v:0', '-map', info.temAudio ? '0:a:0' : '1:a:0',
       '-vf', `scale=${PW}:${PH}:force_original_aspect_ratio=decrease,pad=${PW}:${PH}:(ow-iw)/2:(oh-ih)/2:black,fps=30,format=yuv420p,setsar=1`,
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-profile:v', 'high',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-profile:v', 'high', ...(PH > 1080 ? ['-tune', 'fastdecode'] : []), // abre mais leve durante a live
       '-g', '60', '-keyint_min', '60', '-sc_threshold', '0',
       '-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-ac', '2',
       '-shortest', '-movflags', '+faststart', destino);
@@ -207,6 +209,21 @@ function montarLista(lista) {
   return ordem.length;
 }
 
+// 2K usa um ajuste mais leve e compensa com mais dados (15 Mbps, o recomendado pelo YouTube)
+const NIVEIS = [
+  { W: 2560, H: 1440, kbps: 15000, preset: 'ultrafast' },
+  { W: 1920, H: 1080, kbps: 9000, preset: 'ultrafast' },
+  { W: 1280, H: 720, kbps: 4000, preset: 'veryfast' },
+];
+let teto = { H: 1440, ate: 0 }; // se o servidor não acompanhar, a qualidade desce e fica assim por 12 h
+function nivelDaLive() {
+  let H = (TELAS[config.qualidade] || TELAS['720p'])[1];
+  if (config.modo !== 'economico' && cartoes.disponivel && !live.semAlertas) live.festa = live.festa || marcos.perto();
+  if (live.festa) H = Math.min(H, 1080); // a comemoração ocupa a tela inteira e pesa mais
+  if (Date.now() < teto.ate) H = Math.min(H, teto.H);
+  return NIVEIS.find(n => n.H <= H) || NIVEIS[2];
+}
+
 function argumentosFfmpeg(segundosRestantes) {
   const a = ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1',
     '-re', '-stream_loop', '-1', '-f', 'concat', '-safe', '0', '-i', F.lista];
@@ -215,12 +232,12 @@ function argumentosFfmpeg(segundosRestantes) {
   if (config.modo === 'economico') {
     a.push('-map', '0:v', '-map', '0:a', '-c', 'copy');
   } else {
-    const [W, H, kbps] = config.qualidade === '1080p' ? [1920, 1080, 5000] : [1280, 720, 3000];
+    const { W, H, kbps, preset } = nivelDaLive();
+    live.altura = H;
     const temLogo = config.usarLogo && fs.existsSync(F.logo);
     if (temLogo) a.push('-i', F.logo);
     let caixa = null;
     if (live.comAlertas) {
-      live.festa = live.festa || marcos.perto();
       caixa = live.festa ? cartoes.ajustarCheia(H, config.alertas.posicao === 'base') : cartoes.ajustar(H);
       a.push('-f', 'rawvideo', '-pix_fmt', live.festa ? 'yuva420p' : 'rgba', '-s', `${caixa.w}x${caixa.h}`, '-r', live.festa ? '30' : String(cartoes.FPS), '-i', 'pipe:3');
     }
@@ -243,7 +260,7 @@ function argumentosFfmpeg(segundosRestantes) {
       ult = 'v3';
     }
     a.push('-filter_complex', g, '-map', `[${ult}]`, '-map', '0:a',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p',
+      '-c:v', 'libx264', '-preset', preset, ...(H > 1080 ? [] : ['-tune', 'zerolatency']), '-pix_fmt', 'yuv420p',
       '-b:v', kbps + 'k', '-maxrate', kbps + 'k', '-bufsize', kbps * 2 + 'k',
       '-g', '60', '-keyint_min', '60', '-sc_threshold', '0',
       '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2');
@@ -291,7 +308,7 @@ function lancar() {
 }
 
 // vigia o ritmo da live: se ela andar mais devagar que o relógio, a preparação de vídeos espera
-let ritmo = null, parado = false, lentoAvisado = 0;
+let ritmo = null, parado = false, lentoAvisado = 0, janela = { p: null, l: [] };
 setInterval(() => {
   const soltar = () => { if (parado) { parado = false; if (preparo) preparo.kill('SIGCONT'); } };
   if (!live.ativa || !live.proc) { ritmo = null; return soltar(); }
@@ -299,10 +316,20 @@ setInterval(() => {
   if (!ritmo || ritmo.p !== a.p) { ritmo = { ...a, bom: 0 }; return; }
   const v = (a.s - ritmo.s) / ((a.t - ritmo.t) / 1000), bom = v >= .985 ? ritmo.bom + 1 : 0;
   live.velocidade = v; ritmo = { ...a, bom };
-  if (v < .96) {
-    if (preparo && !parado) { parado = true; preparo.kill('SIGSTOP'); registrar('A live ficou lenta: a preparação de vídeos vai esperar'); }
-    else if (!preparo && Date.now() - lentoAvisado > 30 * 60e3) { lentoAvisado = Date.now(); registrar(`O servidor não está acompanhando a live (${Math.round(v * 100)}% da velocidade): o vídeo pode engasgar`); }
-  } else if (parado && bom >= 6) soltar();
+  // média do último minuto: uma oscilação de segundos não conta
+  if (janela.p !== a.p) janela = { p: a.p, l: [] };
+  janela.l.push(a); if (janela.l.length > 7) janela.l.shift();
+  const de = janela.l[0], minuto = janela.l.length === 7 ? (a.s - de.s) / ((a.t - de.t) / 1000) : 1;
+  if (v < .96 && preparo && !parado) { parado = true; preparo.kill('SIGSTOP'); janela.l = [a]; registrar('A live ficou lenta: a preparação de vídeos vai esperar'); }
+  else if (parado && bom >= 6) soltar();
+  if (minuto < .97) {
+    const abaixo = config.modo === 'economico' ? null : NIVEIS.find(n => n.H < (live.altura || 720));
+    if (abaixo) {
+      teto = { H: abaixo.H, ate: Date.now() + 12 * 3600e3 };
+      registrar(`O servidor não acompanhou a live em ${live.altura}p (${Math.round(minuto * 100)}% da velocidade): baixando para ${abaixo.H}p`);
+      relancar();
+    } else if (Date.now() - lentoAvisado > 30 * 60e3) { lentoAvisado = Date.now(); registrar(`O servidor não está acompanhando a live (${Math.round(minuto * 100)}% da velocidade): o vídeo pode engasgar`); }
+  }
 }, 10e3).unref();
 
 function iniciar(ag, destino) {
@@ -563,7 +590,7 @@ app.get('/api/estado', (req, res) => res.json({
   live: {
     ativa: live.ativa, inicio: live.inicio, fim: live.fim, reinicios: live.reinicios,
     noAr: live.inicio && live.ativa ? (Date.now() - live.inicio) / 1000 : 0,
-    velocidade: live.velocidade || null, agora: tocandoAgora(), log: live.log.slice(-40), enviando: !!live.proc, semSinal: live.ativa && Date.now() - Math.max(live.inicio, live.sinalEm, inicioServidor) > 15e3,
+    velocidade: live.velocidade || null, altura: live.proc && config.modo !== 'economico' ? live.altura : null, agora: tocandoAgora(), log: live.log.slice(-40), enviando: !!live.proc, semSinal: live.ativa && Date.now() - Math.max(live.inicio, live.sinalEm, inicioServidor) > 15e3,
     agendamento: live.agendamento,
   },
   agenda: [...agenda].sort((a, b) => a.inicio - b.inicio),
@@ -612,7 +639,8 @@ app.post('/api/config', (req, res) => {
   if (Array.isArray(b.playlist)) config.playlist = b.playlist.filter(id => biblioteca.some(v => v.id === id));
   if (typeof b.streamKey === 'string' && b.streamKey.trim()) config.streamKey = b.streamKey.trim();
   if (b.apagarChave === true) config.streamKey = '';
-  if (!['720p', '1080p'].includes(config.qualidade)) config.qualidade = '720p';
+  if (!TELAS[config.qualidade]) config.qualidade = '720p';
+  teto.ate = 0;
   if (!['completo', 'economico'].includes(config.modo)) config.modo = 'completo';
   salvarConfig();
   fs.writeFileSync(F.letreiro, config.letreiro || ' '); // o letreiro muda no ar, sem reiniciar

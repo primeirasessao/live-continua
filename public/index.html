@@ -464,7 +464,7 @@
         </div>
         <p class="esp-nota" id="agAviso12" style="display:none;margin:0 0 14px">Esta live passa de 12 horas: ela funciona normalmente, mas a gravação pode demorar muito a processar ou não ficar salva no YouTube. Para garantir a gravação, use lives de até 12 horas.</p>
         <label>Vídeos desta live <small style="color:var(--sub2)">— giram em loop na ordem abaixo e são apagados do servidor quando a live termina</small></label>
-        <div class="soltar" id="agSoltar" style="margin-bottom:14px;padding:22px"><svg class="ic"><use href="#i-nuvem"/></svg><br><b>Arraste os vídeos aqui</b> ou clique para escolher<br><small>MP4, MOV… · padronizados em 1080p · até 8 GB por envio</small>
+        <div class="soltar" id="agSoltar" style="margin-bottom:14px;padding:22px"><svg class="ic"><use href="#i-nuvem"/></svg><br><b>Arraste os vídeos aqui</b> ou clique para escolher<br><small>MP4, MOV… · para 2K, exporte em 2560 × 1440 · até 8 GB por envio</small>
           <div class="barra" id="agBarra"><i></i></div></div>
         <p class="esp-nota" id="espAgendar" style="margin:0 0 14px"></p>
         <input type="file" id="agArquivos" accept="video/*" multiple hidden>
@@ -519,7 +519,7 @@
                 <option value="48">48 horas</option><option value="168">7 dias</option>
               </select></div>
             <div><label>Qualidade</label>
-              <select id="qualidade"><option value="720p">720p (leve)</option><option value="1080p">1080p (pede mais CPU)</option></select></div>
+              <select id="qualidade"><option value="720p">720p (leve)</option><option value="1080p">1080p</option><option value="1440p">2K · 1440p (melhor imagem)</option></select></div>
           </div>
           <label>Modo</label>
           <select id="modo">
@@ -732,7 +732,7 @@ function desenhar() {
   $('noAr').textContent = l.ativa ? hms(l.noAr) : '—';
   $('termina').textContent = l.ativa ? (l.fim ? new Date(l.fim).toLocaleString('pt-BR',{weekday:'short',hour:'2-digit',minute:'2-digit'}) : 'sem parar') : '—';
   $('agora').textContent = l.agora ? l.agora.nome : '—';
-  $('agoraSub').textContent = l.agora ? `tocando agora · faltam ${dur(l.agora.faltam)} · volta ${l.agora.volta}` + (l.reinicios ? ` · ${l.reinicios} reconexões` : '') : 'tocando agora';
+  $('agoraSub').textContent = l.agora ? `tocando agora · faltam ${dur(l.agora.faltam)} · volta ${l.agora.volta}` + (l.altura ? ` · ${l.altura === 1440 ? '2K' : l.altura + 'p'}` : '') + (l.reinicios ? ` · ${l.reinicios} reconexões` : '') : 'tocando agora';
   $('btnIniciar').classList.toggle('noar', !!(l.ativa && !l.semSinal)); $('btnIniciar').disabled = l.ativa && l.semSinal;
   $('btnIniciar').title = l.ativa ? 'No ar: abrir a tela Ao vivo' : ''; $('btnParar').disabled = !l.ativa;
 
